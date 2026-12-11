@@ -19,6 +19,7 @@ package net.dreamlu.mica.ai.ppocr.solon;
 import net.dreamlu.mica.ai.ppocr.engine.PPOcrV6Engine;
 import net.dreamlu.mica.ai.ppocr.pdf.PdfOcrConfig;
 import net.dreamlu.mica.ai.ppocr.structured.parser.bankcard.BankCardParser;
+import net.dreamlu.mica.ai.ppocr.structured.parser.marriage.MarriageCertificateParser;
 import net.dreamlu.mica.ai.ppocr.structured.parser.vehicle.VehicleLicenseParser;
 import net.dreamlu.mica.ai.ppocr.utils.CollUtil;
 import org.junit.jupiter.api.Assumptions;
@@ -56,11 +57,12 @@ class StructuredParserAutoConfigurationTest {
 		assertNull(app.context().getBean(PPOcrTemplate.class));
 		assertNull(app.context().getBean(VehicleLicenseParser.class));
 		assertNull(app.context().getBean(BankCardParser.class));
+		assertNull(app.context().getBean(MarriageCertificateParser.class));
 		assertNull(app.context().getBean(PdfOcrConfig.class));
 	}
 
 	/**
-	 * 启用 Starter（默认）时，10 个内置解析器与模板必须照常注册 ——
+	 * 启用 Starter（默认）时，11 个内置解析器与模板必须照常注册 ——
 	 * 防止闸门加得过宽，把正常场景一起挡掉。
 	 */
 	@Test
@@ -78,6 +80,7 @@ class StructuredParserAutoConfigurationTest {
 		assertNotNull(app.context().getBean(PPOcrTemplate.class));
 		assertNotNull(app.context().getBean(VehicleLicenseParser.class));
 		assertNotNull(app.context().getBean(BankCardParser.class));
+		assertNotNull(app.context().getBean(MarriageCertificateParser.class));
 		assertNotNull(app.context().getBean(PdfOcrConfig.class));
 
 		app.context().getBean(PPOcrV6Engine.class).close();
