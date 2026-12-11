@@ -39,8 +39,8 @@ import java.util.Map;
  *
  * <p>实现说明：
  * <ol>
- *   <li>将中文数字逐字映射为 {@code long}，分段累积（万段 / 个段）；</li>
- *   <li>"亿/万" 段间补零；圆后转为角分（最大两位小数）；</li>
+ *   <li>将中文数字逐字映射为 {@code long}，按 万亿/亿/万/个 四段平铺结算；</li>
+ *   <li>圆后转为角分（最大两位小数）；</li>
  *   <li>输出 "X.XX"（含 .00）格式，便于与文本层 "¥59976.00" 对齐。</li>
  * </ol>
  */
@@ -128,16 +128,18 @@ final class UpperMoneyConverter {
 	/**
 	 * 解析整数部分（圆/元之前）。
 	 *
-	 * <p>逐字读：拾佰仟 是位权、万 是段权、零 是补位。万段与个段分开累积，
-	 * 遇"万"时把当前个段累积结果乘 10000 加到 wanSection。
+	 * <p>按 "万亿(10^12) / 亿(10^8) / 万(10^4) / 个(1)" 四段平铺结算：
+	 * 拾佰仟 在段内累积（0~9999）；"万" 若出现在某个 "亿" 之前，属于该亿的
+	 * 前置系数（"三万亿"、"壹万贰仟亿"），段值升 10^4 后待 "亿" 结算，
+	 * 否则按普通万段结算进合计；遇 "亿" 按 10^8 结算；零 仅补位。
+	 * 结尾把剩余段和未配单位的数字按个位并入。
 	 *
 	 * @return 整数金额；解析失败返回 -1
 	 */
 	private static long parseInteger(String s, int start, int end) {
-		long wanSection = 0;   // 万及以上
-		long curSection = 0;   // 当前段累积
+		long total = 0;        // 已结算合计（绝对值）
+		long section = 0;      // 当前段累积（0~9999）
 		long curDigit = 0;     // 当前未配单位的数字
-		boolean hasWan = false;
 
 		for (int i = start; i < end; i++) {
 			char c = s.charAt(i);
@@ -148,40 +150,50 @@ final class UpperMoneyConverter {
 			}
 			if (c == '拾') {
 				if (curDigit == 0) curDigit = 1;  // "拾"起头 = 10
-				curSection += curDigit * 10;
+				section += curDigit * 10;
 				curDigit = 0;
 			} else if (c == '佰') {
-				curSection += curDigit * 100;
+				section += curDigit * 100;
 				curDigit = 0;
 			} else if (c == '仟') {
-				curSection += curDigit * 1000;
+				section += curDigit * 1000;
 				curDigit = 0;
 			} else if (c == '万' || c == '萬') {
-				// 当前段 + 当前数字 → 收尾，乘 10000
-				curSection += curDigit;
-				wanSection = wanSection * 10_000 + curSection;
-				curSection = 0;
+				section += curDigit;
 				curDigit = 0;
-				hasWan = true;
+				if (hasYiAhead(s, i + 1, end)) {
+					// 后面还有"亿"：此"万"是亿的前置系数放大器（"三万亿"=3×10^12、
+					// "壹万贰仟亿"=12000亿），段值升 10^4 后继续累积，待"亿"一并结算
+					section *= 10_000;
+				} else {
+					total += section * 10_000;
+					section = 0;
+				}
 			} else if (c == '亿' || c == '億') {
-				curSection += curDigit;
-				wanSection = (wanSection * 10_000 + curSection) * 100_000_000;
-				curSection = 0;
+				section += curDigit;
+				total += section * 100_000_000;
+				section = 0;
 				curDigit = 0;
-				hasWan = true;
 			} else {
 				// 其它字符（理论上 stripNoise 已过滤）
 				return -1;
 			}
 		}
-		// 收尾：把最后的段 + 残留数字加上
-		long total;
-		if (hasWan) {
-			total = wanSection * 10_000 + curSection + curDigit;
-		} else {
-			total = curSection + curDigit;
+		// 收尾：剩余段 + 残留数字按个位并入
+		return total + section + curDigit;
+	}
+
+	/**
+	 * [from, end) 内是否还有 "亿/億"，用于判定 "万" 属于亿的前置系数。
+	 */
+	private static boolean hasYiAhead(String s, int from, int end) {
+		for (int i = from; i < end; i++) {
+			char c = s.charAt(i);
+			if (c == '亿' || c == '億') {
+				return true;
+			}
 		}
-		return total;
+		return false;
 	}
 
 	/**
