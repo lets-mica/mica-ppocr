@@ -28,6 +28,7 @@ import net.dreamlu.mica.ai.ppocr.structured.parser.generic.OcrStructuredParser;
 import net.dreamlu.mica.ai.ppocr.structured.parser.household.HouseholdRegisterParser;
 import net.dreamlu.mica.ai.ppocr.structured.parser.idcard.IdCardParser;
 import net.dreamlu.mica.ai.ppocr.structured.parser.invoice.InvoiceParser;
+import net.dreamlu.mica.ai.ppocr.structured.parser.marriage.MarriageCertificateParser;
 import net.dreamlu.mica.ai.ppocr.structured.parser.pdd.PddLuckyBagParser;
 import net.dreamlu.mica.ai.ppocr.structured.parser.taxi.TaxiReceiptParser;
 import net.dreamlu.mica.ai.ppocr.structured.parser.train.TrainTicketParser;
@@ -56,8 +57,8 @@ import java.util.concurrent.ConcurrentHashMap;
  *   <li>{@link #vehicleLicense()} / {@link #idCard()} / {@link #bankCard()} /
  *       {@link #driverLicense()} / {@link #businessLicense()} / {@link #invoice()} /
  *       {@link #trainTicket()} / {@link #taxiReceipt()} / {@link #householdRegister()} /
- *       {@link #pddLuckyBag()} ——
- *       获取 10 类内置解析器，每个解析器已绑定 engine，自带 10 个 {@code parse(...)} 重载
+ *       {@link #marriageCertificate()} / {@link #pddLuckyBag()} ——
+ *       获取 11 类内置解析器，每个解析器已绑定 engine，自带 10 个 {@code parse(...)} 重载
  *       （5 种入参 × 带/不带 {@link DbDetParams}）；</li>
  *   <li>{@link #get(Class)} —— 通用查表入口，自定义解析器或不想加 getter 时使用。</li>
  * </ul>
@@ -391,6 +392,15 @@ public final class PPOcrTemplate {
 	}
 
 	/**
+	 * 获取结婚证结构化解析器。
+	 *
+	 * @return 结婚证解析器实例（已绑定当前 engine）
+	 */
+	public MarriageCertificateParser marriageCertificate() {
+		return get(MarriageCertificateParser.class);
+	}
+
+	/**
 	 * 获取拼多多福袋结构化解析器。
 	 *
 	 * @return 拼多多福袋解析器实例（已绑定当前 engine）
@@ -403,7 +413,7 @@ public final class PPOcrTemplate {
 	 * 创建通用结构化解析器（声明式 schema 入口）。
 	 *
 	 * <p>用于新增单据类型：写一份 {@link OcrFieldSchema} 描述"字段名 → 标签 / 正则 /
-	 * 校验规则"即可抽取字段，无需再实现一个解析器类。存量 10 个强类型解析器不受影响，
+	 * 校验规则"即可抽取字段，无需再实现一个解析器类。存量 11 个强类型解析器不受影响，
 	 * 两者并行存在。
 	 *
 	 * @param schema 字段声明，不可为 null

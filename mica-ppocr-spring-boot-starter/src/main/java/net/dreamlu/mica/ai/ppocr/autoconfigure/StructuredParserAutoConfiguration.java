@@ -24,6 +24,7 @@ import net.dreamlu.mica.ai.ppocr.structured.parser.driver.DriverLicenseParser;
 import net.dreamlu.mica.ai.ppocr.structured.parser.household.HouseholdRegisterParser;
 import net.dreamlu.mica.ai.ppocr.structured.parser.idcard.IdCardParser;
 import net.dreamlu.mica.ai.ppocr.structured.parser.invoice.InvoiceParser;
+import net.dreamlu.mica.ai.ppocr.structured.parser.marriage.MarriageCertificateParser;
 import net.dreamlu.mica.ai.ppocr.structured.parser.pdd.PddLuckyBagParser;
 import net.dreamlu.mica.ai.ppocr.structured.parser.taxi.TaxiReceiptParser;
 import net.dreamlu.mica.ai.ppocr.structured.parser.train.TrainTicketParser;
@@ -41,14 +42,14 @@ import org.springframework.context.annotation.Configuration;
  * 结构化解析器自动配置。
  *
  * <p>当 classpath 存在 {@link BaseStructuredParser}（即 {@code mica-ppocr-structured} 在依赖链中）时，
- * 自动注册 10 个内置解析器（行驶证 / 身份证 / 银行卡 / 驾照 / 营业执照 / 发票 / 火车票 / 出租车票 / 户口本 / 拼多多福袋）
+ * 自动注册 11 个内置解析器（行驶证 / 身份证 / 银行卡 / 驾照 / 营业执照 / 发票 / 火车票 / 出租车票 / 户口本 / 结婚证 / 拼多多福袋）
  * 和 {@link PPOcrTemplate} 模板。
  *
  * <p>每个解析器都是独立 {@code @Bean}，配合 {@link ConditionalOnMissingBean}，
  * 业务方可精确 override 单个解析器实现。
  *
  * <p><b>启用条件与 {@link PPOCRAutoConfiguration} 一致</b>（{@code mica.ai.ppocr.enabled=true}，默认 true）：
- * 关闭 Starter 时本配置类整体不生效。否则 10 个解析器 Bean 会因找不到
+ * 关闭 Starter 时本配置类整体不生效。否则 11 个解析器 Bean 会因找不到
  * {@link PPOcrV6Engine}（主配置已被关闭，引擎 Bean 不存在）而让容器 refresh 直接失败 ——
  * 业务方就无法用「关闭开关」的方式优雅地不启用 OCR 能力。
  *
@@ -178,6 +179,18 @@ public class StructuredParserAutoConfiguration {
 	@ConditionalOnMissingBean
 	public HouseholdRegisterParser householdRegisterParser(PPOcrV6Engine engine) {
 		return new HouseholdRegisterParser(engine);
+	}
+
+	/**
+	 * 注册结婚证解析器。
+	 *
+	 * @param engine PP-OCRv6 推理引擎
+	 * @return 结婚证解析器实例
+	 */
+	@Bean
+	@ConditionalOnMissingBean
+	public MarriageCertificateParser marriageCertificateParser(PPOcrV6Engine engine) {
+		return new MarriageCertificateParser(engine);
 	}
 
 	/**

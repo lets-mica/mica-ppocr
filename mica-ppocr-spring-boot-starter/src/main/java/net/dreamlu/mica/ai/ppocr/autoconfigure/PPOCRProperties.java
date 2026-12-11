@@ -37,7 +37,7 @@ public class PPOCRProperties implements PPOcrV6Config.Source {
 	 * <p>设为 false 时<b>两端行为一致</b>：{@code PPOCRAutoConfiguration} /
 	 * {@code PdfAutoConfiguration} / {@code StructuredParserAutoConfiguration}
 	 * 三个配置类整体不生效，容器里不会注册任何 PP-OCR 功能 Bean
-	 * （引擎 / 10 个解析器 / 模板 / 配置对象），应用照常启动。
+	 * （引擎 / 11 个解析器 / 模板 / 配置对象），应用照常启动。
 	 *
 	 * <p>⚠️ OpenCV 原生库由 {@link net.dreamlu.mica.ai.ppocr.engine.PPOcrV6Engine} 构造期加载，
 	 * 开关关闭时引擎 Bean 缺席 ⇒ <b>OpenCV 也不会加载</b>，业务方自行使用 {@code org.opencv.*}

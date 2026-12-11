@@ -19,6 +19,7 @@ package net.dreamlu.mica.ai.ppocr.autoconfigure;
 import net.dreamlu.mica.ai.ppocr.engine.PPOcrV6Engine;
 import net.dreamlu.mica.ai.ppocr.pdf.PdfOcrConfig;
 import net.dreamlu.mica.ai.ppocr.structured.parser.bankcard.BankCardParser;
+import net.dreamlu.mica.ai.ppocr.structured.parser.marriage.MarriageCertificateParser;
 import net.dreamlu.mica.ai.ppocr.structured.parser.vehicle.VehicleLicenseParser;
 import net.dreamlu.mica.ai.ppocr.utils.CollUtil;
 import org.junit.jupiter.api.Assumptions;
@@ -63,6 +64,7 @@ class StructuredParserAutoConfigurationTest {
 				assertThat(context).doesNotHaveBean(PPOcrTemplate.class);
 				assertThat(context).doesNotHaveBean(VehicleLicenseParser.class);
 				assertThat(context).doesNotHaveBean(BankCardParser.class);
+				assertThat(context).doesNotHaveBean(MarriageCertificateParser.class);
 				assertThat(context).doesNotHaveBean(PdfOcrConfig.class);
 			});
 	}
@@ -79,7 +81,7 @@ class StructuredParserAutoConfigurationTest {
 	}
 
 	/**
-	 * 启用 Starter（默认）时，10 个内置解析器与模板必须照常注册 ——
+	 * 启用 Starter（默认）时，11 个内置解析器与模板必须照常注册 ——
 	 * 防止闸门加得过宽，把正常场景一起挡掉。
 	 */
 	@Test
@@ -100,6 +102,7 @@ class StructuredParserAutoConfigurationTest {
 				assertThat(context).hasSingleBean(PPOcrTemplate.class);
 				assertThat(context).hasSingleBean(VehicleLicenseParser.class);
 				assertThat(context).hasSingleBean(BankCardParser.class);
+				assertThat(context).hasSingleBean(MarriageCertificateParser.class);
 				assertThat(context).hasSingleBean(PdfOcrConfig.class);
 				context.getBean(PPOcrV6Engine.class).close();
 			});

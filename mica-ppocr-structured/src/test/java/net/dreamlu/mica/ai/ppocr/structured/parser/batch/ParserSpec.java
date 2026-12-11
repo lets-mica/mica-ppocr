@@ -26,6 +26,7 @@ import net.dreamlu.mica.ai.ppocr.structured.parser.driver.DriverLicenseParser;
 import net.dreamlu.mica.ai.ppocr.structured.parser.household.HouseholdRegisterParser;
 import net.dreamlu.mica.ai.ppocr.structured.parser.idcard.IdCardParser;
 import net.dreamlu.mica.ai.ppocr.structured.parser.invoice.InvoiceParser;
+import net.dreamlu.mica.ai.ppocr.structured.parser.marriage.MarriageCertificateParser;
 import net.dreamlu.mica.ai.ppocr.structured.parser.pdd.PddLuckyBagParser;
 import net.dreamlu.mica.ai.ppocr.structured.parser.taxi.TaxiReceiptParser;
 import net.dreamlu.mica.ai.ppocr.structured.parser.train.TrainTicketParser;
@@ -79,7 +80,7 @@ public class ParserSpec {
 	BiConsumer<Object, PrintWriter> writer;
 
 	// ========================================================================
-	// 内置 10 类解析器注册表
+	// 内置 11 类解析器注册表
 	// ========================================================================
 
 	/**
@@ -119,7 +120,7 @@ public class ParserSpec {
 	}
 
 	/**
-	 * 构建内置 10 类解析器的注册表。
+	 * 构建内置 11 类解析器的注册表。
 	 *
 	 * <p>每个解析器条目包含：
 	 * <ol>
@@ -189,6 +190,12 @@ public class ParserSpec {
 			"net.dreamlu.mica.ai.ppocr.structured.parser.household.HouseholdRegisterParser",
 			HouseholdRegisterParser::new,
 			BatchOcrMain.Writers::writeHousehold));
+		// 结婚证
+		map.put("marriage", new ParserSpec(
+			"marriage", "结婚证", "test_images/marriage",
+			"net.dreamlu.mica.ai.ppocr.structured.parser.marriage.MarriageCertificateParser",
+			MarriageCertificateParser::new,
+			BatchOcrMain.Writers::writeMarriage));
 		// 拼多多福袋
 		map.put("pdd", new ParserSpec(
 			"pdd", "拼多多福袋", "test_images/pdd",

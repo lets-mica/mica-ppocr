@@ -29,6 +29,8 @@ import net.dreamlu.mica.ai.ppocr.structured.parser.idcard.IdCardResult;
 import net.dreamlu.mica.ai.ppocr.structured.parser.idcard.IdCardSide;
 import net.dreamlu.mica.ai.ppocr.structured.parser.invoice.InvoiceItem;
 import net.dreamlu.mica.ai.ppocr.structured.parser.invoice.InvoiceResult;
+import net.dreamlu.mica.ai.ppocr.structured.parser.marriage.MarriageCertificateResult;
+import net.dreamlu.mica.ai.ppocr.structured.parser.marriage.MarriagePerson;
 import net.dreamlu.mica.ai.ppocr.structured.parser.pdd.PddLuckyBagResult;
 import net.dreamlu.mica.ai.ppocr.structured.parser.pdd.PddLuckyBagType;
 import net.dreamlu.mica.ai.ppocr.structured.parser.taxi.TaxiReceiptResult;
@@ -94,6 +96,7 @@ public final class BatchOcrMain {
 	 *   <li>train —— 火车票</li>
 	 *   <li>taxi —— 出租车票</li>
 	 *   <li>household —— 户口本</li>
+	 *   <li>marriage —— 结婚证</li>
 	 *   <li>pdd —— 拼多多福袋</li>
 	 * </ul>
 	 */
@@ -381,7 +384,7 @@ public final class BatchOcrMain {
 	/**
 	 * 解析器类所在的 Maven 模块源码根（相对仓库根）。
 	 *
-	 * <p>本批处理只覆盖 {@code mica-ppocr-structured} 模块下的 10 个内置解析器，
+	 * <p>本批处理只覆盖 {@code mica-ppocr-structured} 模块下的 11 个内置解析器，
 	 * 故这里硬编码；新增解析器若跨模块，需扩展为按包名推导。
 	 */
 	private static final String MODULE_SOURCE_ROOT = "mica-ppocr-structured/src/main/java";
@@ -710,6 +713,29 @@ public final class BatchOcrMain {
 			pw.println("moveToCityDate:     " + r.getMoveToCityDate());
 			pw.println("moveToAddress:      " + r.getMoveToAddress());
 			pw.println("registrationDate:   " + r.getRegistrationDate());
+		}
+
+		/** 结婚证 */
+		static void writeMarriage(Object o, PrintWriter pw) {
+			MarriageCertificateResult r = (MarriageCertificateResult) o;
+			pw.println("certificateNo:    " + r.getCertificateNo());
+			pw.println("registrationDate: " + r.getRegistrationDate());
+			pw.println("remark:           " + r.getRemark());
+			pw.println("holderName:       " + r.getHolderName());
+			writeMarriagePerson(pw, "holder", r.getHolder());
+			writeMarriagePerson(pw, "spouse", r.getSpouse());
+		}
+
+		private static void writeMarriagePerson(PrintWriter pw, String prefix, MarriagePerson p) {
+			if (p == null) {
+				pw.println(prefix + ": null");
+				return;
+			}
+			pw.println(prefix + ".name:         " + p.getName());
+			pw.println(prefix + ".gender:       " + p.getGender());
+			pw.println(prefix + ".nationality:  " + p.getNationality());
+			pw.println(prefix + ".birthDate:    " + p.getBirthDate());
+			pw.println(prefix + ".idNumber:     " + p.getIdNumber());
 		}
 
 		/** 拼多多福袋 */
