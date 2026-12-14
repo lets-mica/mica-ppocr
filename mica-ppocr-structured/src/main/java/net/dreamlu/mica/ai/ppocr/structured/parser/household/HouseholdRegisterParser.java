@@ -20,6 +20,7 @@ import lombok.extern.slf4j.Slf4j;
 import net.dreamlu.mica.ai.ppocr.engine.PPOcrV6Engine;
 import net.dreamlu.mica.ai.ppocr.engine.PPOcrV6Result;
 import net.dreamlu.mica.ai.ppocr.structured.parser.core.BaseStructuredParser;
+import net.dreamlu.mica.ai.ppocr.structured.parser.core.DateRepair;
 import net.dreamlu.mica.ai.ppocr.structured.parser.core.LabelMatcher;
 import net.dreamlu.mica.ai.ppocr.structured.parser.core.LabelMatcher.LabeledMatch;
 import net.dreamlu.mica.ai.ppocr.utils.CollUtil;
@@ -279,6 +280,7 @@ public class HouseholdRegisterParser extends BaseStructuredParser<HouseholdRegis
 				break;
 			case "birthDate":
 				r.setBirthDate(trimmed);
+				r.setBirthDateValue(DateRepair.toLocalDate(trimmed));
 				break;
 			case "idNumber":
 				r.setIdNumber(trimmed);
@@ -294,12 +296,14 @@ public class HouseholdRegisterParser extends BaseStructuredParser<HouseholdRegis
 				break;
 			case "moveToCityDate":
 				r.setMoveToCityDate(trimmed);
+				r.setMoveToCityDateValue(DateRepair.toLocalDate(trimmed));
 				break;
 			case "moveToAddress":
 				r.setMoveToAddress(trimmed);
 				break;
 			case "registrationDate":
 				r.setRegistrationDate(trimmed);
+				r.setRegistrationDateValue(DateRepair.toLocalDate(trimmed));
 				break;
 			default: {
 				// 未知字段名（拼错 / 结果类新增了字段但忘了加 case）：

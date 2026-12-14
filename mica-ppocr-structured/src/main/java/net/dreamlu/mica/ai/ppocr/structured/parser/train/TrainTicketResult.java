@@ -20,6 +20,10 @@ import lombok.Data;
 import lombok.EqualsAndHashCode;
 import net.dreamlu.mica.ai.ppocr.structured.parser.core.BaseStructuredResult;
 
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.LocalTime;
+
 /**
  * 火车票 OCR 结构化解析结果（对齐百度 OCR 火车票接口字段）。
  *
@@ -31,6 +35,11 @@ import net.dreamlu.mica.ai.ppocr.structured.parser.core.BaseStructuredResult;
  *   <li><b>票号</b>：车票号、发票号码、电子客票号</li>
  *   <li><b>其他</b>：开票日期、售站、序列号、改签标识</li>
  * </ul>
+ *
+ * <p><b>类型化日期字段</b>：{@code departureDateValue} / {@code invoiceDateValue} 是
+ * {@link LocalDate} 形态，{@code departureTimeValue} 是 {@link LocalTime} 形态，
+ * {@code departureDateTimeValue} 是两者合成的 {@link LocalDateTime} 形态；
+ * 解析不出时为 {@code null}。
  *
  * <p>继承 {@link BaseStructuredResult}：
  * <ul>
@@ -63,9 +72,22 @@ public class TrainTicketResult extends BaseStructuredResult {
 	 */
 	private String departureDate;
 	/**
+	 * 出发日期（类型化）：由 {@link #departureDate} 解析而来，解析不出时为 {@code null}
+	 */
+	private LocalDate departureDateValue;
+	/**
 	 * 出发时间（格式 HH:mm）
 	 */
 	private String departureTime;
+	/**
+	 * 出发时间（类型化）：由 {@link #departureTime} 解析而来，解析不出时为 {@code null}
+	 */
+	private LocalTime departureTimeValue;
+	/**
+	 * 出发时刻（类型化）：出发日期与出发时间合成的 {@link LocalDateTime}；
+	 * 任一缺失时为 {@code null}
+	 */
+	private LocalDateTime departureDateTimeValue;
 	/**
 	 * 座位号（如 05车12A号）
 	 */
@@ -126,6 +148,10 @@ public class TrainTicketResult extends BaseStructuredResult {
 	 * 开票日期
 	 */
 	private String invoiceDate;
+	/**
+	 * 开票日期（类型化）：由 {@link #invoiceDate} 解析而来，解析不出时为 {@code null}
+	 */
+	private LocalDate invoiceDateValue;
 	/**
 	 * 售站
 	 */

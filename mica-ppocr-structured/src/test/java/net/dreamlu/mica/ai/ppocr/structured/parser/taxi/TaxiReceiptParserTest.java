@@ -27,6 +27,9 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.LocalTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.regex.Matcher;
@@ -492,5 +495,24 @@ class TaxiReceiptParserTest extends ParserTestSupport {
 		// P0 优化：识别"州"独立 fragment（"市出租"+"州"+"发票"附近）— 实际是"郑州市"
 		// 但 "州" 是单字不满足 2-6 字约束，cleanCity 拒绝。null 符合。
 		assertEquals(null, r.getCity());
+	}
+
+	@Test
+	void parse_typedDateFields() {
+		List<PPOcrV6Result> results = CollUtil.listOf(
+			box("日期", 360, 120, 410, 150),
+			box("2021-04-20", 420, 120, 580, 150),
+			box("上车时间", 50, 200, 130, 230),
+			box("15:01", 140, 200, 200, 230),
+			box("下车时间", 250, 200, 330, 230),
+			box("15:24", 340, 200, 400, 230)
+		);
+		TaxiReceiptResult r = parse(new TaxiReceiptParser(null), results);
+		assertEquals(LocalDate.of(2021, 4, 20), r.getDateValue());
+		assertEquals(LocalTime.of(15, 1), r.getBoardingTimeValue());
+		assertEquals(LocalTime.of(15, 24), r.getAlightingTimeValue());
+		// 上车 / 下车时刻 = 日期 + 时间合成
+		assertEquals(LocalDateTime.of(2021, 4, 20, 15, 1), r.getBoardingDateTimeValue());
+		assertEquals(LocalDateTime.of(2021, 4, 20, 15, 24), r.getAlightingDateTimeValue());
 	}
 }

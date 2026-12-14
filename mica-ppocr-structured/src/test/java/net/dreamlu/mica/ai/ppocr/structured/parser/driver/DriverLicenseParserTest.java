@@ -23,6 +23,7 @@ import net.dreamlu.mica.ai.ppocr.structured.parser.core.ParserTestSupport;
 import net.dreamlu.mica.ai.ppocr.utils.CollUtil;
 import org.junit.jupiter.api.Test;
 
+import java.time.LocalDate;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -283,5 +284,28 @@ class DriverLicenseParserTest extends ParserTestSupport {
 		assertNotNull(r.getFieldBoxes().get("birthDate"), "出生日期应回填 fieldBoxes");
 		assertNotNull(r.getFieldBoxes().get("issueDate"), "初次领证日期应回填 fieldBoxes");
 		assertNotNull(r.getFieldBoxes().get("vehicleClass"), "准驾车型应回填 fieldBoxes");
+	}
+
+	@Test
+	void parse_typedDateFields() {
+		List<PPOcrV6Result> results = buildSampleOcr(
+			"210282198809294228",  // 证号
+			"王桃桃",              // 姓名
+			"女",                  // 性别
+			"中国",                // 国籍
+			"辽宁省大连市甘井子区", // 住址
+			"1988-09-29",          // 出生日期
+			"2015-05-18",          // 初次领证日期
+			"C1",                  // 准驾车型
+			"北京市公",
+			"安局公安",
+			"交通管理局",
+			"2015-05-18 至 2021-05-18"
+		);
+		DriverLicenseResult r = parse(new DriverLicenseParser(null), results);
+		assertEquals(LocalDate.of(1988, 9, 29), r.getBirthDateValue());
+		assertEquals(LocalDate.of(2015, 5, 18), r.getIssueDateValue());
+		assertEquals(LocalDate.of(2015, 5, 18), r.getValidFromValue());
+		assertEquals(LocalDate.of(2021, 5, 18), r.getValidToValue());
 	}
 }

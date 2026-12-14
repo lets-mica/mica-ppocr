@@ -19,6 +19,7 @@ package net.dreamlu.mica.ai.ppocr.structured.parser.invoice;
 
 import lombok.extern.slf4j.Slf4j;
 import net.dreamlu.mica.ai.ppocr.engine.PPOcrV6Result;
+import net.dreamlu.mica.ai.ppocr.structured.parser.core.DateRepair;
 import net.dreamlu.mica.ai.ppocr.structured.parser.core.LabelMatcher;
 import net.dreamlu.mica.ai.ppocr.structured.parser.core.LabelMatcher.LabeledMatch;
 import net.dreamlu.mica.ai.ppocr.structured.parser.core.MoneyUtil;
@@ -69,10 +70,13 @@ public class ElectronicInvoiceParser {
 		"\\d{4}[-./年]\\d{1,2}[-./月]\\d{1,2}日?");
 
 	/**
-	 * 大写金额关键字（3 字以上，简繁体兼容：圆 / 元 / 万 / 萬）。
+	 * 大写金额关键字（3 字以上，简繁体兼容：圆 / 元 / 万 / 萬 / 亿 / 億）。
+	 *
+	 * <p>字符集与 {@code UpperMoneyConverter} 的可解析字集保持一致 ——
+	 * 字符集漏一个字，对应写法的大写金额就永远提取不到，转换器里对应的分支形同虚设。
 	 */
 	private static final Pattern UPPER_MONEY_PATTERN = Pattern.compile(
-		"[零壹贰叁肆伍陆柒捌玖拾佰仟万亿圆元角分整]{3,}");
+		"[零壹贰叁肆伍陆柒捌玖拾佰仟万萬亿億圆元角分整]{3,}");
 
 	/**
 	 * 小写金额：¥/￥/? + 数字 + 小数。? 是 OCR 对 ¥ 的常见误识，允许匹配后归一化为 ¥。
@@ -193,6 +197,7 @@ public class ElectronicInvoiceParser {
 			Matcher m = INVOICE_DATE_PATTERN.matcher(box.text());
 			if (m.find()) {
 				r.setInvoiceDate(m.group());
+				r.setInvoiceDateValue(DateRepair.toLocalDate(m.group()));
 				LabelMatcher.applyFieldBox(r, "invoiceDate", LabeledMatch.of(m.group(), box));
 				return;
 			}

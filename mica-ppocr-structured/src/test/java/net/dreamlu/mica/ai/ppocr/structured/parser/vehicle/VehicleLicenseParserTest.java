@@ -21,6 +21,7 @@ import net.dreamlu.mica.ai.ppocr.structured.parser.core.ParserTestSupport;
 import net.dreamlu.mica.ai.ppocr.utils.CollUtil;
 import org.junit.jupiter.api.Test;
 
+import java.time.LocalDate;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -579,5 +580,16 @@ class VehicleLicenseParserTest extends ParserTestSupport {
 		);
 		VehicleLicenseResult r = parse(new VehicleLicenseParser(null), results);
 		assertEquals("LX1X0X2X3X4X5X6X7", r.getVin());
+	}
+
+	@Test
+	void parse_typedDateFields() {
+		List<PPOcrV6Result> results = CollUtil.listOf(
+			box("发证日期", 100, 600, 180, 620),
+			box("2018-02-24", 200, 605, 300, 620)
+		);
+		VehicleLicenseResult r = parse(new VehicleLicenseParser(null), results);
+		assertEquals("2018-02-24", r.getIssueDate());
+		assertEquals(LocalDate.of(2018, 2, 24), r.getIssueDateValue());
 	}
 }

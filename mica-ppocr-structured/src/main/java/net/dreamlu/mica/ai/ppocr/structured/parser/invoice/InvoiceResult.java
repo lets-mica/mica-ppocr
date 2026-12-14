@@ -20,6 +20,7 @@ import lombok.Data;
 import lombok.EqualsAndHashCode;
 import net.dreamlu.mica.ai.ppocr.structured.parser.core.BaseStructuredResult;
 
+import java.time.LocalDate;
 import java.util.List;
 
 /**
@@ -30,6 +31,9 @@ import java.util.List;
  *
  * <p>新版电子发票专属：{@code remark}（备注），以及由分发器标注的 {@code version}（版型）。
  * 老版没有的字段为 null。
+ *
+ * <p><b>类型化日期字段</b>：{@code invoiceDateValue} 是 {@link #invoiceDate} 的
+ * {@link LocalDate} 形态，解析不出时为 {@code null}。
  *
  * <p>明细：{@code items} 为行聚类结构化的明细行列表（列对齐正确，两版发票共用）。
  *
@@ -58,6 +62,10 @@ public class InvoiceResult extends BaseStructuredResult {
 	 * 开票日期
 	 */
 	private String invoiceDate;
+	/**
+	 * 开票日期（类型化）：由 {@link #invoiceDate} 解析而来，解析不出时为 {@code null}
+	 */
+	private LocalDate invoiceDateValue;
 
 	/**
 	 * 购买方名称

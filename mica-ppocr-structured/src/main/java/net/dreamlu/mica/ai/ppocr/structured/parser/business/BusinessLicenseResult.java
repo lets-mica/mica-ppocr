@@ -20,11 +20,16 @@ import lombok.Data;
 import lombok.EqualsAndHashCode;
 import net.dreamlu.mica.ai.ppocr.structured.parser.core.BaseStructuredResult;
 
+import java.time.LocalDate;
+
 /**
  * 营业执照 OCR 结构化解析结果。
  *
  * <p>典型字段：社会信用代码、单位名称、住址、法定代表人、有效日期至、成立日期、
  * 类型、注册资本、经营范围。
+ *
+ * <p><b>类型化日期字段</b>：{@code establishDateValue} 是 {@link #establishDate} 的
+ * {@link LocalDate} 形态，解析不出时为 {@code null}。
  *
  * <p>继承 {@link BaseStructuredResult}：
  * <ul>
@@ -59,6 +64,10 @@ public class BusinessLicenseResult extends BaseStructuredResult {
 	 * 成立日期
 	 */
 	private String establishDate;
+	/**
+	 * 成立日期（类型化）：由 {@link #establishDate} 解析而来，解析不出时为 {@code null}
+	 */
+	private LocalDate establishDateValue;
 	/**
 	 * 有效日期至（如：长期 / 2020-01-01 至 2050-12-31）
 	 */

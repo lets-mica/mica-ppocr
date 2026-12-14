@@ -21,6 +21,7 @@ import lombok.extern.slf4j.Slf4j;
 import net.dreamlu.mica.ai.ppocr.engine.PPOcrV6Engine;
 import net.dreamlu.mica.ai.ppocr.engine.PPOcrV6Result;
 import net.dreamlu.mica.ai.ppocr.structured.parser.core.BaseStructuredParser;
+import net.dreamlu.mica.ai.ppocr.structured.parser.core.DateRepair;
 import net.dreamlu.mica.ai.ppocr.structured.parser.core.LabelMatcher;
 import net.dreamlu.mica.ai.ppocr.structured.parser.core.LabelMatcher.LabeledMatch;
 import net.dreamlu.mica.ai.ppocr.utils.CollUtil;
@@ -290,12 +291,15 @@ public class TaxiReceiptParser extends BaseStructuredParser<TaxiReceiptResult> {
 					break;
 				case "date":
 					r.setDate(match.value());
+					r.setDateValue(DateRepair.toLocalDate(match.value()));
 					break;
 				case "boardingTime":
 					r.setBoardingTime(match.value());
+					r.setBoardingTimeValue(DateRepair.toLocalTime(match.value()));
 					break;
 				case "alightingTime":
 					r.setAlightingTime(match.value());
+					r.setAlightingTimeValue(DateRepair.toLocalTime(match.value()));
 					break;
 				case "mileage":
 					r.setMileage(match.value());
@@ -1226,6 +1230,11 @@ public class TaxiReceiptParser extends BaseStructuredParser<TaxiReceiptResult> {
 		applyField(r, "boardingTime", LabeledMatch.of(boardingTime, times.matches()));
 		applyField(r, "alightingTime", LabeledMatch.of(alightingTime, alighting.matches()));
 		applyField(r, "mileage", parseMileage(results));
+		// 类型化：上车 / 下车时刻 = 日期 + 时间合成
+		r.setBoardingDateTimeValue(
+			DateRepair.toLocalDateTime(r.getDateValue(), r.getBoardingTimeValue()));
+		r.setAlightingDateTimeValue(
+			DateRepair.toLocalDateTime(r.getDateValue(), r.getAlightingTimeValue()));
 
 		// 金额（保持 P1 实现：preferYDir hint + 关键字兜底）
 		// P2 互斥分配实验表明对出租车金额行场景副作用大于收益（短 label 共享 box 误判），

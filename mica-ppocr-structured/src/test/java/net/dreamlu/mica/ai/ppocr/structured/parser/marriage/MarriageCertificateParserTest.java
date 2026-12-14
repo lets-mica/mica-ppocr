@@ -21,6 +21,7 @@ import net.dreamlu.mica.ai.ppocr.structured.parser.core.ParserTestSupport;
 import net.dreamlu.mica.ai.ppocr.utils.CollUtil;
 import org.junit.jupiter.api.Test;
 
+import java.time.LocalDate;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -240,6 +241,16 @@ class MarriageCertificateParserTest extends ParserTestSupport {
 			box("身份证件号", 50, 580, 160, 605),
 			box("110101198207170036", 180, 580, 450, 605)
 		);
+	}
+
+	@Test
+	void parse_typedDateFields() {
+		MarriageCertificateResult r = parse(new MarriageCertificateParser(null), standardResults());
+		assertEquals(LocalDate.of(2009, 2, 18), r.getRegistrationDateValue());
+		assertNotNull(r.getHolder());
+		assertEquals(LocalDate.of(1988, 1, 28), r.getHolder().getBirthDateValue());
+		assertNotNull(r.getSpouse());
+		assertEquals(LocalDate.of(1982, 7, 17), r.getSpouse().getBirthDateValue());
 	}
 
 }

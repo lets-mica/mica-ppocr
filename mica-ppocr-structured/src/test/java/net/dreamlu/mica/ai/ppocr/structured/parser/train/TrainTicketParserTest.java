@@ -27,6 +27,9 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.LocalTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.regex.Matcher;
@@ -500,5 +503,20 @@ class TrainTicketParserTest extends ParserTestSupport {
 		assertEquals(null, r.getSellStation());
 		assertEquals(null, r.getSerialNumber());
 		assertEquals(null, r.getChangedFlag());
+	}
+
+	@Test
+	void parse_typedDateFields() {
+		List<PPOcrV6Result> results = CollUtil.listOf(
+			box("出发日期", 50, 280, 130, 310),
+			box("2024年12月08日", 140, 280, 320, 310),
+			box("出发时间", 350, 280, 430, 310),
+			box("14:30", 440, 280, 510, 310)
+		);
+		TrainTicketResult r = parse(new TrainTicketParser(null), results);
+		assertEquals(LocalDate.of(2024, 12, 8), r.getDepartureDateValue());
+		assertEquals(LocalTime.of(14, 30), r.getDepartureTimeValue());
+		// 日期 + 时间合成的出发时刻
+		assertEquals(LocalDateTime.of(2024, 12, 8, 14, 30), r.getDepartureDateTimeValue());
 	}
 }

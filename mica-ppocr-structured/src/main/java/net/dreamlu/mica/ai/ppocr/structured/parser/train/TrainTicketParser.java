@@ -21,6 +21,7 @@ import lombok.extern.slf4j.Slf4j;
 import net.dreamlu.mica.ai.ppocr.engine.PPOcrV6Engine;
 import net.dreamlu.mica.ai.ppocr.engine.PPOcrV6Result;
 import net.dreamlu.mica.ai.ppocr.structured.parser.core.BaseStructuredParser;
+import net.dreamlu.mica.ai.ppocr.structured.parser.core.DateRepair;
 import net.dreamlu.mica.ai.ppocr.structured.parser.core.LabelMatcher;
 import net.dreamlu.mica.ai.ppocr.structured.parser.core.LabelMatcher.LabeledMatch;
 import net.dreamlu.mica.ai.ppocr.structured.parser.core.MoneyUtil;
@@ -351,6 +352,7 @@ public class TrainTicketParser extends BaseStructuredParser<TrainTicketResult> {
 					break;
 				case "invoiceDate":
 					r.setInvoiceDate(match.value());
+					r.setInvoiceDateValue(DateRepair.toLocalDate(match.value()));
 					break;
 				case "sellStation":
 					r.setSellStation(match.value());
@@ -479,6 +481,11 @@ public class TrainTicketParser extends BaseStructuredParser<TrainTicketResult> {
 		String time = firstNonNull(split.time(),
 			timeByLabel(results, "出发时间", "乘车时间", "时间"));
 		if (time != null) r.setDepartureTime(time);
+		// 4) 类型化字段：日期 / 时间 / 两者合成的出发时刻
+		r.setDepartureDateValue(DateRepair.toLocalDate(r.getDepartureDate()));
+		r.setDepartureTimeValue(DateRepair.toLocalTime(r.getDepartureTime()));
+		r.setDepartureDateTimeValue(
+			DateRepair.toLocalDateTime(r.getDepartureDateValue(), r.getDepartureTimeValue()));
 	}
 
 	/**

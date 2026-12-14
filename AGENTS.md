@@ -644,13 +644,25 @@ The pipeline flows: **detect → sort boxes → crop → recognize**.
   ⚠️ **`MISSING`（值压根没取到）不等于"值不可信"**：字段置信度对缺失字段**不触发** `needsReview`，
   是否要复核由解析器按版面预期显式 `markNeedsReview(...)`（如身份证正面应有姓名/性别/民族等 6 个字段）。
 
-- **`DateRepair`**（`core/`）— 日期修复：把被 OCR 弄乱分隔符的日期还原成 `yyyy-MM-dd`。
+- **`DateRepair`**（`core/`）— 日期修复：把被 OCR 弄乱分隔符的日期还原成 `yyyy-MM-dd`，
+  并可转成 `java.time` 的类型化日期/时间（`toLocalDate` / `toLocalTime` / `toLocalDateTime` / `toYearMonth`）。
   ⚠️ **"纯数字 8 位"必须排在"结构化切分"之前**：结构化路径会把 `2017-05-1.2` 切成 `2017-05-01`（丢掉 12 的 2），
   而纯数字路径给出正确的 `2017-05-12`。非法日期（月份 13、2 月 30 日）宁可不修。
   前置形态闸门 `looksLikeDate`（恰 8 位数字 或 含 年/月/日/-/./）已上移为本类公开方法，
-  `ValueNormalizer.DATE` 与 `IdCardParser` 的日期归一化共用同一道闸门
-  （防滑窗把 18 位身份证号修成假日期）。`IdCardParser` 的 `birthDate` / `validFrom` / `validTo`
-  默认去除 OCR 空格，构造传入 `dateFormat` 时再统一转目标格式（修不出保留原值、`长期` 原样）。
+  `ValueNormalizer.DATE` 与各解析器的类型化日期字段共用同一道闸门
+  （防滑窗把 18 位身份证号修成假日期）。
+
+- **类型化日期字段（`xxxValue`）** — 每个含日期/时间的解析结果类，在原 String 字段旁新增一个
+  `java.time` 形态的同名字段（`birthDate` → `birthDateValue`，类型 `LocalDate` / `LocalTime` /
+  `LocalDateTime`；银行卡有效期 `validDate` → `validDateValue`，类型 `YearMonth`）。
+  ⚠️ **老字段一律不动**：String 字段保持票面原格式（只去 OCR 随机空格，**不补零、不改分隔符、不换格式**），
+  类型化字段是**新增**的旁路输出 —— 改老字段等于单方面改掉调用方已经依赖的契约。
+  ⚠️ **类型化字段解析不出就是 `null`，绝不给假日期**：
+  "长期"、户口本的"由久居"、2 月 30 日、`MM/yy` 形态的银行卡有效期填 `LocalDate`，一律给 `null`。
+  ⚠️ **银行卡有效期只能用 `YearMonth`**：卡面只有月精度（`12/25`），用 `LocalDate` 要凭空补一个"1 日"，
+  那是票面上没有的信息。
+  ⚠️ `toLocalTime` 的时钟正则限定「小时 0~23 + 冒号 + 两位分钟」，这样 OCR 把日期分隔符认成冒号
+  （`2021-0:3-13`）时不会被误认成时刻。
 
 - **`BaseStructuredParser.detParams()`** — 解析器声明默认 DB 检测参数的钩子（默认 `null` = 引擎默认）。
   `parse(...)` 一站式方法会带上它；显式传入的 `DbDetParams` 优先，`null` 时回落到本钩子。
@@ -937,6 +949,20 @@ DB 会把多个大数字与水印连成一个整体轮廓，框内真正笔画�
     所以 5 张老版样图全部走 VAT 分支。
   - 回归测试：`InvoiceParserTest#parse_vat_totalLower_fallsBackToUpperCaseWhenYuanSymbolMisread`
     （撤掉兜底即红，报 `expected: <¥400.00> but was: <¥377.36>`）。
+  - **大写金额按「万亿 / 亿 / 万 / 个」四段平铺结算**（`UpperMoneyConverter.parseInteger`）——
+    「拾佰仟」在段内累积，「万」若出现在某个「亿」之前则是该亿的**前置系数**
+    （"三万亿"=3×10¹²、"壹万贰仟亿"=12000 亿），段值先升 10⁴ 再由「亿」按 10⁸ 结算。
+    ⚠️ 早先的实现把「亿」段算完又乘一次 10⁴ ⇒ **含「亿」的金额整体放大一万倍**
+    （"壹亿圆整" 反推成 1000000000000.00）；而反推值是要**覆盖** OCR 小写金额的
+    （差异 ≥ 1 元即判定 OCR 误识）⇒ 大额发票会被覆盖成错值。
+  - ⚠️ **提取正则的字符集必须与 `UpperMoneyConverter` 的可解析字集一致** ——
+    两个解析器的 `UPPER_MONEY_PATTERN`（`[零壹贰叁肆伍陆柒捌玖拾佰仟万萬亿億圆元角分整]{3,}`）
+    少一个字，对应写法就永远提取不到 `totalAmountUpper`，转换器里对应的分支形同虚设
+    （曾漏「萬」「億」，繁体写法整条链路不可达）。加字集时**两个解析器都要改**。
+  - ⚠️ **反推值溢出 long 时判为解析失败（返回 null），不得返回回绕值** ——
+    连续多个「万」作前置系数会让段值反复 ×10⁴ 并溢出，回绕后是一个凭空捏造的巨额
+    且不是 null ⇒ 会被兜底逻辑当成有效值去覆盖 OCR 正确的小写金额。
+    故累加走 `Math.addExact` / `Math.multiplyExact`，溢出即失败。
 - **金额字段的货币符号统一为半角 `¥`** ——
   票面字形随票据版本而变（老版蓝票全角 `￥`、新版电子票半角 `¥`），rec 模型忠实照抄，
   同一个金额字段在不同单据上会输出两种符号 ⇒ 下游做 `startsWith("￥")` 或字符串等值比对

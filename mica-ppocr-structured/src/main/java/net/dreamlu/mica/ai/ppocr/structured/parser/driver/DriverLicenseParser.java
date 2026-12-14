@@ -636,15 +636,19 @@ public class DriverLicenseParser extends BaseStructuredParser<DriverLicenseResul
 		r.setNationality(nationality);
 		r.setAddress(address);
 		r.setBirthDate(birthDate.value());
+		r.setBirthDateValue(DateRepair.toLocalDate(birthDate.value()));
 		LabelMatcher.applyFieldBox(r, "birthDate", birthDate);
 		r.setIssueDate(issueDate.value());
+		r.setIssueDateValue(DateRepair.toLocalDate(issueDate.value()));
 		LabelMatcher.applyFieldBox(r, "issueDate", issueDate);
 		r.setVehicleClass(vehicleClass.value());
 		LabelMatcher.applyFieldBox(r, "vehicleClass", vehicleClass);
 		r.setIssuingAuthority(issuingAuthority);
 		if (period != null) {
 			r.setValidFrom(period[0]);
+			r.setValidFromValue(DateRepair.toLocalDate(period[0]));
 			r.setValidTo(period[1]);
+			r.setValidToValue(DateRepair.toLocalDate(period[1]));
 		}
 
 		// —— 正确性层：证号走 GB 11643 校验位 + 字段级置信度 ——

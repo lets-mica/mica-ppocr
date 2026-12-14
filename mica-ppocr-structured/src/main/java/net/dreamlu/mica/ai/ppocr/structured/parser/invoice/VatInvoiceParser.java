@@ -18,6 +18,7 @@ package net.dreamlu.mica.ai.ppocr.structured.parser.invoice;
 
 import lombok.extern.slf4j.Slf4j;
 import net.dreamlu.mica.ai.ppocr.engine.PPOcrV6Result;
+import net.dreamlu.mica.ai.ppocr.structured.parser.core.DateRepair;
 import net.dreamlu.mica.ai.ppocr.structured.parser.core.LabelMatcher;
 import net.dreamlu.mica.ai.ppocr.structured.parser.core.LabelMatcher.LabeledMatch;
 import net.dreamlu.mica.ai.ppocr.structured.parser.core.MoneyUtil;
@@ -71,15 +72,16 @@ public class VatInvoiceParser {
 		"\\d{4}[-./年]\\d{1,2}[-./月]\\d{1,2}日?");
 	/**
 	 * 大写金额关键字。
-	 * <p>字符集同时收录简繁体：
+	 * <p>字符集同时收录简繁体，且与 {@code UpperMoneyConverter} 的可解析字集保持一致 ——
+	 * 字符集漏一个字，对应写法的大写金额就永远提取不到，转换器里对应的分支形同虚设：
 	 * <ul>
-	 *   <li>金额单位：圆(繁) / 元(简) / 万(简) / 萬(繁)</li>
-	 *   <li>其它数字：零壹贰叁肆伍陆柒捌玖拾佰仟亿角分整</li>
+	 *   <li>金额单位：万(简) / 萬(繁) / 亿(简) / 億(繁) / 圆 / 元</li>
+	 *   <li>其它数字：零壹贰叁肆伍陆柒捌玖拾佰仟角分整</li>
 	 * </ul>
 	 * 现代增值税发票多写"元"（U+5143），"圆"（U+5706）仅保留兼容。
 	 */
 	private static final Pattern UPPER_MONEY_PATTERN = Pattern.compile(
-		"[零壹贰叁肆伍陆柒捌玖拾佰仟万亿圆元角分整]{3,}");
+		"[零壹贰叁肆伍陆柒捌玖拾佰仟万萬亿億圆元角分整]{3,}");
 	/**
 	 * 小写金额：¥1234.56 / ￥1234.56 / 1234.56。
 	 */
@@ -998,6 +1000,7 @@ public class VatInvoiceParser {
 		// 开票日期
 		LabeledMatch dateMatch = parseInvoiceDate(results);
 		r.setInvoiceDate(dateMatch.value());
+		r.setInvoiceDateValue(DateRepair.toLocalDate(dateMatch.value()));
 		LabelMatcher.applyFieldBox(r, "invoiceDate", dateMatch);
 	}
 

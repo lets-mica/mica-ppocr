@@ -26,6 +26,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.regex.Matcher;
@@ -228,5 +229,15 @@ class HouseholdRegisterParserTest extends ParserTestSupport {
 		} catch (ReflectiveOperationException e) {
 			return null;
 		}
+	}
+
+	@Test
+	void parse_typedDateFields() throws IOException {
+		HouseholdRegisterResult r = parse(new HouseholdRegisterParser(null), load("household_register1"));
+		assertEquals(LocalDate.of(1994, 7, 27), r.getBirthDateValue());
+		assertEquals(LocalDate.of(2017, 7, 27), r.getRegistrationDateValue());
+		// "由久居"是自由文本不是日期：类型化字段为 null，绝不造一个假日期
+		assertEquals("由久居", r.getMoveToCityDate());
+		assertNull(r.getMoveToCityDateValue());
 	}
 }

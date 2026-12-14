@@ -20,10 +20,16 @@ import lombok.Data;
 import lombok.EqualsAndHashCode;
 import net.dreamlu.mica.ai.ppocr.structured.parser.core.BaseStructuredResult;
 
+import java.time.YearMonth;
+
 /**
  * 银行卡 OCR 结构化解析结果。
  *
  * <p>典型字段：卡号、有效期、持卡人姓名、发卡行、卡片类型（借记/信用卡）。
+ *
+ * <p><b>类型化日期字段</b>：{@code validDateValue} 是 {@link #validDate} 的 {@link YearMonth} 形态。
+ * 卡面有效期只有月精度（{@code "12/25"}），故用 {@code YearMonth} 而非 {@code LocalDate} ——
+ * 后者要凭空补一个"1 日"，那是票面上没有的信息。
  *
  * <p>继承 {@link BaseStructuredResult}：
  * <ul>
@@ -43,6 +49,11 @@ public class BankCardResult extends BaseStructuredResult {
 	 * 有效期，格式 MM/YY
 	 */
 	private String validDate;
+	/**
+	 * 有效期（类型化）：由 {@link #validDate} 解析而来的 {@link YearMonth}（如 2025-12）；
+	 * 形态不符时为 {@code null}
+	 */
+	private YearMonth validDateValue;
 	/**
 	 * 持卡人姓名
 	 */

@@ -963,6 +963,7 @@ public class BusinessLicenseParser extends BaseStructuredParser<BusinessLicenseR
 			establishMatch = LabelMatcher.matchValueWithBox(results, LABEL_ESTABLISH_DATE);
 		}
 		license.setEstablishDate(repairEstablishDate(establishMatch.value()));
+		license.setEstablishDateValue(DateRepair.toLocalDate(license.getEstablishDate()));
 		LabelMatcher.applyFieldBox(license, "establishDate", establishMatch);
 
 		// 7. 有效日期至

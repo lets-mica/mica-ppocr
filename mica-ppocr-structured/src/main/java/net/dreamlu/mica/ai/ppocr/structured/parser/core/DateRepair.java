@@ -20,12 +20,16 @@ import lombok.experimental.UtilityClass;
 
 import java.time.DateTimeException;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.LocalTime;
+import java.time.YearMonth;
 import java.util.Locale;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * 日期修复：把被 OCR 弄乱的日期还原成标准 {@code yyyy-MM-dd}。
+ * 日期修复：把被 OCR 弄乱的日期还原成标准 {@code yyyy-MM-dd}，
+ * 并可进一步转成 {@code java.time} 的类型化日期 / 时间。
  *
  * <p><b>解决什么问题</b>：证件上的日期分隔符是印刷体，OCR 常把 {@code -} 认成
  * {@code 0}、{@code .}、{@code /} 或直接吞掉，于是出现
@@ -42,6 +46,11 @@ import java.util.regex.Pattern;
  *
  * <p>两条路径都会校验年月日合法性（月份 1~12、日期不超出当月天数、闰年规则），
  * 非法则返回 null —— <b>宁可修不出，也不修错</b>。
+ *
+ * <p><b>类型化转换</b>（{@link #toLocalDate} / {@link #toLocalTime} /
+ * {@link #toLocalDateTime} / {@link #toYearMonth}）供各解析器的类型化字段使用：
+ * 解析不出就返回 {@code null}，<b>绝不产出假日期</b> —— 这是它们与
+ * {@link #repairDate} 的同一套口径，只是把结果交成 {@code java.time} 类型。
  *
  * <p>本类为纯函数，零依赖、线程安全。
  */
@@ -156,6 +165,161 @@ public class DateRepair {
 			}
 		}
 		return digits == 8 || hasSeparator;
+	}
+
+	/**
+	 * 日期字段去空白：ASCII 空白 + 全角空格（U+3000，rec 词典含该 token，可出现在日期中间）。
+	 *
+	 * <p>Java 正则 {@code \s} <b>不含</b> U+3000，须显式补上。
+	 */
+	private static final Pattern WHITESPACE_PATTERN = Pattern.compile("[\\s\\u3000]+");
+
+	/**
+	 * 时钟：{@code HH:mm} 或 {@code HH:mm:ss}（半角 / 全角冒号均可）。
+	 *
+	 * <p>小时限定 0~23、分钟与秒限定 0~59，天然排除「日期里的冒号是 OCR 噪声分隔符」
+	 * 的场景（如 {@code "2021-0:3-13"} 的 {@code 0:3} 因冒号后只跟 1 位数字而不会被误认）。
+	 */
+	private static final Pattern CLOCK_PATTERN = Pattern.compile(
+		"([01]?\\d|2[0-3])\\s*[:：]\\s*([0-5]\\d)(?:\\s*[:：]\\s*([0-5]\\d))?");
+
+	/**
+	 * 月年：{@code MM/YY} 或 {@code MM/YYYY}（银行卡有效期的形态）。
+	 */
+	private static final Pattern MONTH_YEAR_PATTERN = Pattern.compile("(\\d{1,2})\\s*/\\s*(\\d{2,4})");
+
+	/**
+	 * 转为 {@link LocalDate}。
+	 *
+	 * <p>与 {@link #repairDate} 同一套口径：先过 {@link #looksLikeDate} 形态闸门
+	 * （避免把身份证号这类长数字串滑窗修成假日期），再修复并校验合法性。
+	 * 文本里若夹带时钟（{@code "2015-05-18 12:30"}），先摘掉时钟再解析日期部分。
+	 *
+	 * @param text 日期文本，可为 null
+	 * @return 解析出的日期；不像日期 / 非法 / 为空时返回 null
+	 */
+	public static LocalDate toLocalDate(String text) {
+		String s = stripWhitespace(text);
+		if (s.isEmpty()) {
+			return null;
+		}
+		String datePart = removeClock(s);
+		if (!looksLikeDate(datePart)) {
+			return null;
+		}
+		String repaired = repairDate(datePart);
+		if (repaired == null) {
+			return null;
+		}
+		try {
+			return LocalDate.parse(repaired);
+		} catch (DateTimeException e) {
+			return null;
+		}
+	}
+
+	/**
+	 * 转为 {@link LocalTime}。
+	 *
+	 * @param text 含时钟的文本，可为 null
+	 * @return 解析出的时间；不含合法时钟时返回 null
+	 */
+	public static LocalTime toLocalTime(String text) {
+		String s = stripWhitespace(text);
+		if (s.isEmpty()) {
+			return null;
+		}
+		Matcher m = CLOCK_PATTERN.matcher(s);
+		if (!m.find()) {
+			return null;
+		}
+		int hour = Integer.parseInt(m.group(1));
+		int minute = Integer.parseInt(m.group(2));
+		String secondText = m.group(3);
+		int second = secondText == null ? 0 : Integer.parseInt(secondText);
+		try {
+			return LocalTime.of(hour, minute, second);
+		} catch (DateTimeException e) {
+			return null;
+		}
+	}
+
+	/**
+	 * 转为 {@link LocalDateTime}（日期与时钟须在同一段文本里）。
+	 *
+	 * @param text 同时含日期与时钟的文本，可为 null
+	 * @return 解析出的日期时间；日期或时钟任一缺失 / 非法时返回 null
+	 */
+	public static LocalDateTime toLocalDateTime(String text) {
+		String s = stripWhitespace(text);
+		if (s.isEmpty()) {
+			return null;
+		}
+		return toLocalDateTime(toLocalDate(s), toLocalTime(s));
+	}
+
+	/**
+	 * 由日期与时间合成 {@link LocalDateTime}。
+	 *
+	 * @param date 日期，可为 null
+	 * @param time 时间，可为 null
+	 * @return 合成结果；任一为 null 时返回 null
+	 */
+	public static LocalDateTime toLocalDateTime(LocalDate date, LocalTime time) {
+		if (date == null || time == null) {
+			return null;
+		}
+		return LocalDateTime.of(date, time);
+	}
+
+	/**
+	 * 转为 {@link YearMonth}（只有月精度的形态，如银行卡有效期 {@code "12/25"}）。
+	 *
+	 * <p>2 位年份按 21 世纪补全（银行卡有效期只会落在近几年）；4 位年份按原值。
+	 *
+	 * @param text 月年文本，可为 null
+	 * @return 解析出的年月；形态不符 / 非法时返回 null
+	 */
+	public static YearMonth toYearMonth(String text) {
+		String s = stripWhitespace(text);
+		if (s.isEmpty()) {
+			return null;
+		}
+		Matcher m = MONTH_YEAR_PATTERN.matcher(s);
+		if (!m.matches()) {
+			return null;
+		}
+		int month = Integer.parseInt(m.group(1));
+		int year = Integer.parseInt(m.group(2));
+		if (year < 100) {
+			year += 2000;
+		}
+		try {
+			return YearMonth.of(year, month);
+		} catch (DateTimeException e) {
+			return null;
+		}
+	}
+
+	/**
+	 * 去掉文本中的所有空白（ASCII 空白 + 全角空格）。
+	 */
+	private static String stripWhitespace(String text) {
+		if (text == null) {
+			return "";
+		}
+		return WHITESPACE_PATTERN.matcher(text).replaceAll("");
+	}
+
+	/**
+	 * 摘掉文本中的时钟片段（{@code HH:mm[:ss]}），其余部分原样返回。
+	 */
+	private static String removeClock(String text) {
+		Matcher m = CLOCK_PATTERN.matcher(text);
+		if (!m.find()) {
+			return text;
+		}
+		return text.substring(0, m.start()) + text.substring(m.end());
 	}
 
 	/**

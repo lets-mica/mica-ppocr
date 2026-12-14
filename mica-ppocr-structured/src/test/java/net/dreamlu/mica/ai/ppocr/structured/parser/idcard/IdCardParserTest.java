@@ -23,6 +23,7 @@ import net.dreamlu.mica.ai.ppocr.structured.parser.core.ParserTestSupport;
 import net.dreamlu.mica.ai.ppocr.utils.CollUtil;
 import org.junit.jupiter.api.Test;
 
+import java.time.LocalDate;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -562,7 +563,7 @@ class IdCardParserTest extends ParserTestSupport {
 	}
 
 	@Test
-	void parse_birthDate_customFormat_labelPath() {
+	void parse_birthDate_typedValue_parsesToLocalDate() {
 		List<PPOcrV6Result> results = CollUtil.listOf(
 			box("姓名", 60, 100, 140, 130),
 			box("测试甲", 160, 100, 280, 130),
@@ -571,16 +572,18 @@ class IdCardParserTest extends ParserTestSupport {
 			box("公民身份号码", 60, 380, 240, 410),
 			box("000000199601110001", 260, 380, 600, 410)
 		);
-		IdCardResult r = parse(new IdCardParser(null, "yyyy-MM-dd"), results);
-		assertEquals("1996-01-11", r.getBirthDate());
+		IdCardResult r = parse(new IdCardParser(null), results);
+		// String 字段保持票面格式（仅去空格），类型化字段给 ISO-8601
+		assertEquals("1996年1月11日", r.getBirthDate());
+		assertEquals(LocalDate.of(1996, 1, 11), r.getBirthDateValue());
 		FieldConfidence fc = r.getFieldConfidences().get("birthDate");
 		assertNotNull(fc);
-		assertEquals("1996-01-11", fc.value());
+		assertEquals("1996年1月11日", fc.value());
 	}
 
 	@Test
-	void parse_birthDate_customFormat_patternPath() {
-		// 无"出生"标签：走 BIRTH_DATE_PATTERN 正则兜底路径，同样要归一化
+	void parse_birthDate_typedValue_patternPath() {
+		// 无"出生"标签：走 BIRTH_DATE_PATTERN 正则兜底路径，类型化字段同样要填
 		List<PPOcrV6Result> results = CollUtil.listOf(
 			box("姓名", 60, 100, 140, 130),
 			box("测试甲", 160, 100, 280, 130),
@@ -588,56 +591,62 @@ class IdCardParserTest extends ParserTestSupport {
 			box("公民身份号码", 60, 380, 240, 410),
 			box("000000196611020002", 260, 380, 600, 410)
 		);
-		IdCardResult r = parse(new IdCardParser(null, "yyyy-MM-dd"), results);
+		IdCardResult r = parse(new IdCardParser(null), results);
 		assertEquals(IdCardSide.FRONT, r.getSide());
-		assertEquals("1966-11-02", r.getBirthDate());
+		assertEquals("1966年11月2日", r.getBirthDate());
+		assertEquals(LocalDate.of(1966, 11, 2), r.getBirthDateValue());
 	}
 
 	@Test
-	void parse_birthDate_customFormat_derivedPath() {
-		// 无出生标签也无独立日期框：从 15 位号推算（YY=65 → 1965），推算值也要转格式
+	void parse_birthDate_typedValue_derivedPath() {
+		// 无出生标签也无独立日期框：从 15 位号推算（YY=65 → 1965）
 		List<PPOcrV6Result> results = CollUtil.listOf(
 			box("姓名", 60, 100, 140, 130),
 			box("测试甲", 160, 100, 280, 130),
 			box("公民身份号码", 60, 380, 240, 410),
 			box("000000650812008", 260, 380, 600, 410)
 		);
-		IdCardResult r = parse(new IdCardParser(null, "yyyy-MM-dd"), results);
+		IdCardResult r = parse(new IdCardParser(null), results);
 		assertEquals(IdCardSide.FRONT, r.getSide());
-		assertEquals("1965-08-12", r.getBirthDate());
+		assertEquals("1965年08月12日", r.getBirthDate());
+		assertEquals(LocalDate.of(1965, 8, 12), r.getBirthDateValue());
 	}
 
 	@Test
-	void parse_back_validTerm_customFormat() {
+	void parse_back_validTerm_typedValue() {
 		List<PPOcrV6Result> results = CollUtil.listOf(
 			box("签发机关", 200, 320, 300, 350),
 			box("测试公安局甲区分局", 320, 320, 580, 350),
 			box("有效期限", 200, 380, 300, 410),
 			box("2020.01.01-2030.01.01", 320, 380, 580, 410)
 		);
-		IdCardResult r = parse(new IdCardParser(null, "yyyy-MM-dd"), results);
-		assertEquals("2020-01-01", r.getValidFrom());
-		assertEquals("2030-01-01", r.getValidTo());
+		IdCardResult r = parse(new IdCardParser(null), results);
+		assertEquals("2020.01.01", r.getValidFrom());
+		assertEquals("2030.01.01", r.getValidTo());
+		assertEquals(LocalDate.of(2020, 1, 1), r.getValidFromValue());
+		assertEquals(LocalDate.of(2030, 1, 1), r.getValidToValue());
 	}
 
 	@Test
-	void parse_back_longTerm_customFormat_keptAsIs() {
-		// "长期"不是日期：配置格式后也必须原样保留（此前该分支无任何测试覆盖）
+	void parse_back_longTerm_typedValue_null() {
+		// "长期"不是日期：String 字段原样保留，类型化字段为 null（不给假日期）
 		List<PPOcrV6Result> results = CollUtil.listOf(
 			box("签发机关", 200, 320, 300, 350),
 			box("测试公安局甲区分局", 320, 320, 580, 350),
 			box("有效期限", 200, 380, 300, 410),
 			box("长期", 320, 380, 400, 410)
 		);
-		IdCardResult r = parse(new IdCardParser(null, "yyyy-MM-dd"), results);
+		IdCardResult r = parse(new IdCardParser(null), results);
 		assertEquals(IdCardSide.BACK, r.getSide());
 		assertEquals("长期", r.getValidFrom());
 		assertEquals("长期", r.getValidTo());
+		assertNull(r.getValidFromValue());
+		assertNull(r.getValidToValue());
 	}
 
 	@Test
-	void parse_birthDate_customFormat_unrepairable_keptStripped() {
-		// 13 月是非法日期：修不出 → 保留去空格原值，绝不置空、绝不改写
+	void parse_birthDate_typedValue_unrepairable_null() {
+		// 13 月是非法日期：String 字段保留去空格原值，类型化字段为 null
 		List<PPOcrV6Result> results = CollUtil.listOf(
 			box("姓名", 60, 100, 140, 130),
 			box("测试甲", 160, 100, 280, 130),
@@ -646,8 +655,9 @@ class IdCardParserTest extends ParserTestSupport {
 			box("公民身份号码", 60, 380, 240, 410),
 			box("000000199601110001", 260, 380, 600, 410)
 		);
-		IdCardResult r = parse(new IdCardParser(null, "yyyy-MM-dd"), results);
+		IdCardResult r = parse(new IdCardParser(null), results);
 		assertEquals("1996.13.45", r.getBirthDate());
+		assertNull(r.getBirthDateValue());
 	}
 
 	@Test
@@ -662,13 +672,7 @@ class IdCardParserTest extends ParserTestSupport {
 		IdCardResult r = parse(new IdCardParser(null), results);
 		assertEquals("-", r.getValidFrom());
 		assertEquals("-", r.getValidTo());
-	}
-
-	@Test
-	void constructor_invalidDateFormat_throws() {
-		// 未闭合引号 → DateTimeFormatter.ofPattern 构造期即抛，fail-fast
-		assertThrows(IllegalArgumentException.class, () -> new IdCardParser(null, "yyyy-MM-dd'"));
-		// 含时间字段的 pattern 无法用于 LocalDate，同样构造期报错
-		assertThrows(IllegalArgumentException.class, () -> new IdCardParser(null, "yyyy-MM-dd HH:mm"));
+		assertNull(r.getValidFromValue());
+		assertNull(r.getValidToValue());
 	}
 }

@@ -18,11 +18,16 @@ package net.dreamlu.mica.ai.ppocr.structured.parser.marriage;
 
 import lombok.Data;
 
+import java.time.LocalDate;
+
 /**
  * 结婚证中的一方人员信息。
  *
  * <p>结婚证上下两栏使用相同的字段标签，因此每个人的信息独立保存，
  * 不根据上下位置推断丈夫或妻子身份。
+ *
+ * <p><b>类型化日期字段</b>：{@code birthDateValue} 是 {@link #birthDate} 的
+ * {@link LocalDate} 形态，解析不出时为 {@code null}。
  */
 @Data
 public class MarriagePerson {
@@ -43,6 +48,10 @@ public class MarriagePerson {
 	 * 出生日期，保留证件原文格式（仅去除 OCR 空白）。
 	 */
 	private String birthDate;
+	/**
+	 * 出生日期（类型化）：由 {@link #birthDate} 解析而来，解析不出时为 {@code null}
+	 */
+	private LocalDate birthDateValue;
 	/**
 	 * 身份证件号，支持 15 位、18 位及末位 X。
 	 */

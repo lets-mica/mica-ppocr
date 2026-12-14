@@ -20,6 +20,7 @@ import lombok.extern.slf4j.Slf4j;
 import net.dreamlu.mica.ai.ppocr.engine.PPOcrV6Engine;
 import net.dreamlu.mica.ai.ppocr.engine.PPOcrV6Result;
 import net.dreamlu.mica.ai.ppocr.structured.parser.core.BaseStructuredParser;
+import net.dreamlu.mica.ai.ppocr.structured.parser.core.DateRepair;
 import net.dreamlu.mica.ai.ppocr.structured.parser.core.FieldConfidence;
 import net.dreamlu.mica.ai.ppocr.structured.parser.core.FieldSource;
 import net.dreamlu.mica.ai.ppocr.structured.parser.core.LabelMatcher;
@@ -84,6 +85,7 @@ public class MarriageCertificateParser extends BaseStructuredParser<MarriageCert
 		ParsedField remark = parseRemark(results);
 		r.setHolderName(holderName.value());
 		r.setRegistrationDate(registrationDate.value());
+		r.setRegistrationDateValue(DateRepair.toLocalDate(registrationDate.value()));
 		r.setCertificateNo(certificateNo.value());
 		r.setRemark(remark.value());
 		apply(r, "holderName", holderName);
@@ -236,6 +238,7 @@ public class MarriageCertificateParser extends BaseStructuredParser<MarriageCert
 		person.setName(name.value());
 		person.setNationality(nationality.value());
 		person.setBirthDate(birthDate.value());
+		person.setBirthDateValue(DateRepair.toLocalDate(birthDate.value()));
 		person.setIdNumber(idNumber.value());
 		person.setGender(gender.value());
 		return new ParsedPerson(person, name, gender, nationality, birthDate, idNumber);

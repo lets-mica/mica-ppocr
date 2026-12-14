@@ -30,7 +30,6 @@ import net.dreamlu.mica.ai.ppocr.structured.parser.core.Validations;
 
 import java.time.DateTimeException;
 import java.time.LocalDate;
-import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.regex.Matcher;
@@ -52,6 +51,9 @@ import java.util.regex.Pattern;
  *   <li><b>正确性层</b>：身份证号走 GB 11643 校验位（{@link Validations#validateIdCard}）——
  *       校验不过说明至少认错了一个字符，该字段置信度直接归零并标记需复核；
  *       性别缺失时由身份证号的性别位回填。</li>
+ *   <li><b>类型化日期</b>：{@code birthDate} / {@code validFrom} / {@code validTo}
+ *       三个 String 字段<b>直出票面格式</b>（仅去 OCR 空格，不补零、不改分隔符）；
+ *       同名的 {@code xxxValue} 字段给出 {@link LocalDate} 形态，解析不出则为 null。</li>
  * </ul>
  */
 @Slf4j
@@ -104,50 +106,12 @@ public class IdCardParser extends BaseStructuredParser<IdCardResult> {
 	private static final Pattern DATE_WHITESPACE_PATTERN = Pattern.compile("[\\s\\u3000]+");
 
 	/**
-	 * 日期输出格式化器；{@code null} 表示只去除 OCR 空格、保持原文格式族。
-	 *
-	 * <p>{@link DateTimeFormatter} 不可变且线程安全，bean 单例下可安全共享。
-	 */
-	private final DateTimeFormatter dateFormatter;
-
-	/**
-	 * 构造身份证解析器，绑定推理引擎（日期只去空格、保持原文格式）。
+	 * 构造身份证解析器，绑定推理引擎。
 	 *
 	 * @param engine PP-OCRv6 推理引擎；可为 null（仅在仅调用 {@link #parseResults(List)} 时）
 	 */
 	public IdCardParser(PPOcrV6Engine engine) {
-		this(engine, null);
-	}
-
-	/**
-	 * 构造身份证解析器，并指定日期字段的输出格式。
-	 *
-	 * <p>配置后 {@code birthDate} / {@code validFrom} / {@code validTo} 三个字段
-	 * 统一转换为该格式（如 {@code "yyyy-MM-dd"}）；{@code "长期"} 原样保留，
-	 * 修不出的日期保留去空格后的原值（绝不置空、绝不产出假日期）。
-	 *
-	 * <p><b>构造期 fail-fast</b>：非法 pattern（{@code DateTimeFormatter.ofPattern} 抛
-	 * {@link IllegalArgumentException}）与含时间字段的 pattern（如 {@code "yyyy-MM-dd HH:mm"}，
-	 * 无法用于 {@link LocalDate}）都在构造期报错，不留到运行期静默兜底。
-	 *
-	 * @param engine     PP-OCRv6 推理引擎；可为 null（仅在仅调用 {@link #parseResults(List)} 时）
-	 * @param dateFormat {@link DateTimeFormatter} pattern；{@code null} 表示只去空格、保持原文格式
-	 * @throws IllegalArgumentException pattern 非法或含时间字段时
-	 */
-	public IdCardParser(PPOcrV6Engine engine, String dateFormat) {
 		super(engine);
-		if (dateFormat == null) {
-			this.dateFormatter = null;
-			return;
-		}
-		DateTimeFormatter formatter = DateTimeFormatter.ofPattern(dateFormat);
-		try {
-			// 用 LocalDate 试排一次：含 HH/mm/ss 等时间字段的 pattern 在此暴露
-			formatter.format(LocalDate.of(2000, 1, 1));
-		} catch (DateTimeException e) {
-			throw new IllegalArgumentException("日期格式不能含时间字段: " + dateFormat, e);
-		}
-		this.dateFormatter = formatter;
 	}
 
 	/**
@@ -345,11 +309,11 @@ public class IdCardParser extends BaseStructuredParser<IdCardResult> {
 	 * 若标签定位结果不可用，回退正则（4 位年 + 1~2 位月 + 1~2 位日）；
 	 * 仍不可用时，从身份证号推算（15 位 YY 默认按 19YY 补全，18 位 YYYY 直接取）。
 	 *
-	 * <p>三条路径的值统一经 {@link #normalizeDate(String)} 归一化（去 OCR 空格，
-	 * 配置了 {@code dateFormat} 时再转目标格式）—— 归一化必须在本方法内部完成，
+	 * <p>三条路径的值统一经 {@link #normalizeDate(String)} 归一化（仅去 OCR 空格、
+	 * 保持原文格式族）—— 归一化必须在本方法内部完成，
 	 * 否则结果字段与字段置信度会拿到不一致的值。
 	 */
-	private ParsedField parseBirthDate(List<PPOcrV6Result> results, String idNumber) {
+	private static ParsedField parseBirthDate(List<PPOcrV6Result> results, String idNumber) {
 		// 支持"出生1966年11月2日"合并框识别
 		LabelMatcher.LabeledMatch labelValue = LabelMatcher.matchValueFromPrefixWithBox(results, "出生");
 		if (labelValue.hasValue()) {
@@ -373,33 +337,21 @@ public class IdCardParser extends BaseStructuredParser<IdCardResult> {
 	}
 
 	/**
-	 * 日期字段归一化：先去除 OCR 随机空格，配置了 {@code dateFormat} 时再转目标格式。
+	 * 日期字段归一化：仅去除 OCR 随机空格，<b>保持原文格式族</b>。
 	 *
-	 * <p><b>绝不置空、绝不产出假日期</b>：不像日期（{@link DateRepair#looksLikeDate} 闸门）、
-	 * 修复失败（{@link DateRepair#repairDate} 返回 null）或格式化异常时，
-	 * 一律保留<b>去空格后的原值</b> —— 修不出就原样给出去，不猜。
+	 * <p>身份证的日期字段<b>直出</b>：不补零、不改分隔符、不换格式 ——
+	 * {@code "1973 年10 月 24日"} 归一为 {@code "1973年10月24日"}，
+	 * 票面怎么印就怎么给。需要 ISO-8601 等标准形态时，用类型化字段
+	 * {@code birthDateValue} / {@code validFromValue} / {@code validToValue}。
 	 *
 	 * @param raw 原始日期文本，可为 null
 	 * @return 归一化后的值；入参为 null 时返回 null
 	 */
-	private String normalizeDate(String raw) {
+	private static String normalizeDate(String raw) {
 		if (raw == null) {
 			return null;
 		}
-		String s = DATE_WHITESPACE_PATTERN.matcher(raw).replaceAll("");
-		if (dateFormatter == null || !DateRepair.looksLikeDate(s)) {
-			return s;
-		}
-		String repaired = DateRepair.repairDate(s);
-		if (repaired == null) {
-			return s;
-		}
-		try {
-			return dateFormatter.format(LocalDate.parse(repaired));
-		} catch (DateTimeException e) {
-			// 防御：repairDate 已用 LocalDate.of 校验过，理论上到不了这里
-			return s;
-		}
+		return DATE_WHITESPACE_PATTERN.matcher(raw).replaceAll("");
 	}
 
 	/**
@@ -831,6 +783,7 @@ public class IdCardParser extends BaseStructuredParser<IdCardResult> {
 			r.setIdNumber(idNumber.value());
 			LabelMatcher.applyFieldBox(r, "idNumber", idNumber);
 			r.setBirthDate(birthDate.value());
+			r.setBirthDateValue(DateRepair.toLocalDate(birthDate.value()));
 			LabelMatcher.applyFieldBox(r, "birthDate", birthDate);
 			r.setAddress(address.value());
 			// 住址是多行拼接出来的，没有"唯一一个框"，故不回填 fieldBoxes
@@ -864,11 +817,13 @@ public class IdCardParser extends BaseStructuredParser<IdCardResult> {
 						to = parts.length > 1 ? parts[1] : parts[0];
 					}
 				}
-				// 归一化收口（去空格 + 可选格式）："长期"经闸门自然原样返回
+				// 归一化收口（仅去空格）："长期"原样保留
 				from = normalizeDate(from);
 				to = normalizeDate(to);
 				r.setValidFrom(from);
+				r.setValidFromValue(DateRepair.toLocalDate(from));
 				r.setValidTo(to);
+				r.setValidToValue(DateRepair.toLocalDate(to));
 				LabelMatcher.applyFieldBox(r, "validFrom", term);
 				LabelMatcher.applyFieldBox(r, "validTo", term);
 				r.putFieldConfidence(FieldConfidence.of("validFrom",

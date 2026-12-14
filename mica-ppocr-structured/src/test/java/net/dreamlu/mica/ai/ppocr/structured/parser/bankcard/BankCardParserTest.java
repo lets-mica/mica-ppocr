@@ -23,6 +23,7 @@ import net.dreamlu.mica.ai.ppocr.structured.parser.core.ParserTestSupport;
 import net.dreamlu.mica.ai.ppocr.utils.CollUtil;
 import org.junit.jupiter.api.Test;
 
+import java.time.YearMonth;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -217,5 +218,17 @@ class BankCardParserTest extends ParserTestSupport {
 		assertNotNull(r.getFieldBoxes().get("holderName"), "持卡人应回填 fieldBoxes");
 		assertNotNull(r.getFieldBoxes().get("bankName"), "发卡行应回填 fieldBoxes");
 		assertNotNull(r.getFieldBoxes().get("cardType"), "卡片类型应回填 fieldBoxes");
+	}
+
+	@Test
+	void parse_typedDateFields() {
+		List<PPOcrV6Result> results = CollUtil.listOf(
+			box("月/年", 200, 380, 240, 400),
+			box("07/22", 290, 380, 360, 400)
+		);
+		BankCardResult r = parse(new BankCardParser(null), results);
+		assertEquals("07/22", r.getValidDate());
+		// 卡面有效期只有月精度 ⇒ YearMonth，不凭空补"1 日"
+		assertEquals(YearMonth.of(2022, 7), r.getValidDateValue());
 	}
 }

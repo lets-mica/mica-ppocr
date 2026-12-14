@@ -20,6 +20,7 @@ import lombok.extern.slf4j.Slf4j;
 import net.dreamlu.mica.ai.ppocr.engine.PPOcrV6Engine;
 import net.dreamlu.mica.ai.ppocr.engine.PPOcrV6Result;
 import net.dreamlu.mica.ai.ppocr.structured.parser.core.BaseStructuredParser;
+import net.dreamlu.mica.ai.ppocr.structured.parser.core.DateRepair;
 import net.dreamlu.mica.ai.ppocr.structured.parser.core.FieldConfidence;
 import net.dreamlu.mica.ai.ppocr.structured.parser.core.FieldSource;
 import net.dreamlu.mica.ai.ppocr.structured.parser.core.LabelMatcher;
@@ -288,6 +289,7 @@ public class BankCardParser extends BaseStructuredParser<BankCardResult> {
 		r.setCardNumber(cardNumber.value());
 		LabelMatcher.applyFieldBox(r, "cardNumber", cardNumber);
 		r.setValidDate(validDate.value());
+		r.setValidDateValue(DateRepair.toYearMonth(validDate.value()));
 		LabelMatcher.applyFieldBox(r, "validDate", validDate);
 		r.setHolderName(holderName.value());
 		LabelMatcher.applyFieldBox(r, "holderName", holderName);

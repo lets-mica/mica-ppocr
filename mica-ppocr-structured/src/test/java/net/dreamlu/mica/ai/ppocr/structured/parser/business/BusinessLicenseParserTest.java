@@ -22,6 +22,7 @@ import net.dreamlu.mica.ai.ppocr.structured.parser.core.ParserTestSupport;
 import net.dreamlu.mica.ai.ppocr.utils.CollUtil;
 import org.junit.jupiter.api.Test;
 
+import java.time.LocalDate;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -272,5 +273,12 @@ class BusinessLicenseParserTest extends ParserTestSupport {
 		BusinessLicenseResult r = parse(new BusinessLicenseParser(null),
 			buildLicenseOcr("91350100M000100Y43", "2012年06月08日"));
 		assertEquals("2012年06月08日", r.getEstablishDate());
+	}
+
+	@Test
+	void parse_typedDateFields() {
+		BusinessLicenseResult r = parse(new BusinessLicenseParser(null),
+			buildLicenseOcr("91350100M000100Y43", "2012年06月08日"));
+		assertEquals(LocalDate.of(2012, 6, 8), r.getEstablishDateValue());
 	}
 }

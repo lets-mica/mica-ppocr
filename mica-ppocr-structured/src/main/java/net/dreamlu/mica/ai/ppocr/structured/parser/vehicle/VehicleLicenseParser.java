@@ -20,6 +20,7 @@ import lombok.extern.slf4j.Slf4j;
 import net.dreamlu.mica.ai.ppocr.engine.PPOcrV6Engine;
 import net.dreamlu.mica.ai.ppocr.engine.PPOcrV6Result;
 import net.dreamlu.mica.ai.ppocr.structured.parser.core.BaseStructuredParser;
+import net.dreamlu.mica.ai.ppocr.structured.parser.core.DateRepair;
 import net.dreamlu.mica.ai.ppocr.structured.parser.core.LabelMatcher;
 import net.dreamlu.mica.ai.ppocr.structured.parser.core.LabelMatcher.LabeledMatch;
 import net.dreamlu.mica.ai.ppocr.utils.CollUtil;
@@ -218,6 +219,7 @@ public class VehicleLicenseParser extends BaseStructuredParser<VehicleLicenseRes
 		// 5. 发证日期
 		LabeledMatch dateMatch = parseIssueDate(results);
 		result.setIssueDate(dateMatch.value());
+		result.setIssueDateValue(DateRepair.toLocalDate(dateMatch.value()));
 		LabelMatcher.applyFieldBox(result, "issueDate", dateMatch);
 
 		return result;

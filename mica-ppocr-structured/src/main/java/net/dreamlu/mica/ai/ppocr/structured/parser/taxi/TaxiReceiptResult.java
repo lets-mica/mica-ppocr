@@ -20,6 +20,10 @@ import lombok.Data;
 import lombok.EqualsAndHashCode;
 import net.dreamlu.mica.ai.ppocr.structured.parser.core.BaseStructuredResult;
 
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.LocalTime;
+
 /**
  * 出租车票 OCR 结构化解析结果（对齐百度 OCR 出租车票接口字段）。
  *
@@ -30,6 +34,11 @@ import net.dreamlu.mica.ai.ppocr.structured.parser.core.BaseStructuredResult;
  *   <li><b>金额</b>：金额、燃油附加费、叫车服务费、总金额</li>
  *   <li><b>其他</b>：开票城市</li>
  * </ul>
+ *
+ * <p><b>类型化日期字段</b>：{@code dateValue} 是 {@link LocalDate} 形态，
+ * {@code boardingTimeValue} / {@code alightingTimeValue} 是 {@link LocalTime} 形态，
+ * {@code boardingDateTimeValue} / {@code alightingDateTimeValue} 是与日期合成的
+ * {@link LocalDateTime} 形态；解析不出时为 {@code null}。
  *
  * <p>继承 {@link BaseStructuredResult}：
  * <ul>
@@ -67,13 +76,33 @@ public class TaxiReceiptResult extends BaseStructuredResult {
 	 */
 	private String date;
 	/**
+	 * 日期（类型化）：由 {@link #date} 解析而来，解析不出时为 {@code null}
+	 */
+	private LocalDate dateValue;
+	/**
 	 * 上车时间（格式 HH:mm）
 	 */
 	private String boardingTime;
 	/**
+	 * 上车时间（类型化）：由 {@link #boardingTime} 解析而来，解析不出时为 {@code null}
+	 */
+	private LocalTime boardingTimeValue;
+	/**
 	 * 下车时间（格式 HH:mm）
 	 */
 	private String alightingTime;
+	/**
+	 * 下车时间（类型化）：由 {@link #alightingTime} 解析而来，解析不出时为 {@code null}
+	 */
+	private LocalTime alightingTimeValue;
+	/**
+	 * 上车时刻（类型化）：日期与上车时间合成的 {@link LocalDateTime}；任一缺失时为 {@code null}
+	 */
+	private LocalDateTime boardingDateTimeValue;
+	/**
+	 * 下车时刻（类型化）：日期与下车时间合成的 {@link LocalDateTime}；任一缺失时为 {@code null}
+	 */
+	private LocalDateTime alightingDateTimeValue;
 	/**
 	 * 里程（公里，保留 1 位小数）
 	 */

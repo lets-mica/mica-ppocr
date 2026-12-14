@@ -20,6 +20,8 @@ import lombok.Data;
 import lombok.EqualsAndHashCode;
 import net.dreamlu.mica.ai.ppocr.structured.parser.core.BaseStructuredResult;
 
+import java.time.LocalDate;
+
 /**
  * 中国结婚证 OCR 结构化解析结果。
  *
@@ -28,6 +30,9 @@ import net.dreamlu.mica.ai.ppocr.structured.parser.core.BaseStructuredResult;
  *
  * <p>字段定位框登记在父类的 {@code fieldBoxes} 中；双方字段使用
  * {@code holder.name}、{@code spouse.idNumber} 等带人员前缀的 key。
+ *
+ * <p><b>类型化日期字段</b>：{@code registrationDateValue} 是 {@link #registrationDate} 的
+ * {@link LocalDate} 形态；双方人员的出生日期见 {@link MarriagePerson#getBirthDateValue()}。
  */
 @Data
 @EqualsAndHashCode(callSuper = true)
@@ -41,6 +46,10 @@ public class MarriageCertificateResult extends BaseStructuredResult {
 	 * 登记日期，保留证件原文格式（仅去除 OCR 空白）。
 	 */
 	private String registrationDate;
+	/**
+	 * 登记日期（类型化）：由 {@link #registrationDate} 解析而来，解析不出时为 {@code null}
+	 */
+	private LocalDate registrationDateValue;
 	/**
 	 * 备注；未填写或未识别到时为 null。
 	 */

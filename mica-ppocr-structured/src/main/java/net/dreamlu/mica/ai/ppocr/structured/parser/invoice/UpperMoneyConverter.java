@@ -134,6 +134,10 @@ final class UpperMoneyConverter {
 	 * 否则按普通万段结算进合计；遇 "亿" 按 10^8 结算；零 仅补位。
 	 * 结尾把剩余段和未配单位的数字按个位并入。
 	 *
+	 * <p>所有累加走 {@link Math#addExact} / {@link Math#multiplyExact}：
+	 * 畸形输入（如连续多个"万"）会让金额超出 long 范围，而回绕后的值是凭空捏造的
+	 * 巨额 ⇒ 一律判为解析失败返回 -1（上层据此得到 null，放弃用大写覆盖 OCR 小写值）。
+	 *
 	 * @return 整数金额；解析失败返回 -1
 	 */
 	private static long parseInteger(String s, int start, int end) {
@@ -141,46 +145,51 @@ final class UpperMoneyConverter {
 		long section = 0;      // 当前段累积（0~9999）
 		long curDigit = 0;     // 当前未配单位的数字
 
-		for (int i = start; i < end; i++) {
-			char c = s.charAt(i);
-			Integer digit = DIGITS.get(c);
-			if (digit != null) {
-				curDigit = digit;
-				continue;
-			}
-			if (c == '拾') {
-				if (curDigit == 0) curDigit = 1;  // "拾"起头 = 10
-				section += curDigit * 10;
-				curDigit = 0;
-			} else if (c == '佰') {
-				section += curDigit * 100;
-				curDigit = 0;
-			} else if (c == '仟') {
-				section += curDigit * 1000;
-				curDigit = 0;
-			} else if (c == '万' || c == '萬') {
-				section += curDigit;
-				curDigit = 0;
-				if (hasYiAhead(s, i + 1, end)) {
-					// 后面还有"亿"：此"万"是亿的前置系数放大器（"三万亿"=3×10^12、
-					// "壹万贰仟亿"=12000亿），段值升 10^4 后继续累积，待"亿"一并结算
-					section *= 10_000;
-				} else {
-					total += section * 10_000;
-					section = 0;
+		try {
+			for (int i = start; i < end; i++) {
+				char c = s.charAt(i);
+				Integer digit = DIGITS.get(c);
+				if (digit != null) {
+					curDigit = digit;
+					continue;
 				}
-			} else if (c == '亿' || c == '億') {
-				section += curDigit;
-				total += section * 100_000_000;
-				section = 0;
-				curDigit = 0;
-			} else {
-				// 其它字符（理论上 stripNoise 已过滤）
-				return -1;
+				if (c == '拾') {
+					if (curDigit == 0) curDigit = 1;  // "拾"起头 = 10
+					section = Math.addExact(section, curDigit * 10);
+					curDigit = 0;
+				} else if (c == '佰') {
+					section = Math.addExact(section, curDigit * 100);
+					curDigit = 0;
+				} else if (c == '仟') {
+					section = Math.addExact(section, curDigit * 1000);
+					curDigit = 0;
+				} else if (c == '万' || c == '萬') {
+					section = Math.addExact(section, curDigit);
+					curDigit = 0;
+					if (hasYiAhead(s, i + 1, end)) {
+						// 后面还有"亿"：此"万"是亿的前置系数放大器（"三万亿"=3×10^12、
+						// "壹万贰仟亿"=12000亿），段值升 10^4 后继续累积，待"亿"一并结算
+						section = Math.multiplyExact(section, 10_000);
+					} else {
+						total = Math.addExact(total, Math.multiplyExact(section, 10_000));
+						section = 0;
+					}
+				} else if (c == '亿' || c == '億') {
+					section = Math.addExact(section, curDigit);
+					total = Math.addExact(total, Math.multiplyExact(section, 100_000_000));
+					section = 0;
+					curDigit = 0;
+				} else {
+					// 其它字符（理论上 stripNoise 已过滤）
+					return -1;
+				}
 			}
+			// 收尾：剩余段 + 残留数字按个位并入
+			return Math.addExact(Math.addExact(total, section), curDigit);
+		} catch (ArithmeticException e) {
+			// 溢出：金额超出 long 表示范围 ⇒ 解析失败，不返回回绕的假值
+			return -1;
 		}
-		// 收尾：剩余段 + 残留数字按个位并入
-		return total + section + curDigit;
 	}
 
 	/**

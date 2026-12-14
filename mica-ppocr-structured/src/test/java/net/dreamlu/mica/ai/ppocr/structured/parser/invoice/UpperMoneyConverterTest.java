@@ -221,4 +221,35 @@ class UpperMoneyConverterTest {
 		assertEquals("1234567812345678.00",
 			UpperMoneyConverter.toLower("壹仟贰佰叁拾肆万亿伍仟陆佰柒拾捌亿壹仟贰佰叁拾肆万伍仟陆佰柒拾捌圆整"));
 	}
+
+	// ---- 溢出保护 ----
+
+	@Test
+	void overflowedAmount_returnsNull() {
+		// 连续多个"万"是"亿"的前置系数时，段值每次 ×10^4 ⇒ 金额超出 long 范围
+		// ⇒ 必须判为解析失败，不能返回回绕后的假巨额 —— 那会被下游当成有效值
+		// 去覆盖 OCR 正确识别的小写金额
+		assertNull(UpperMoneyConverter.toLower("壹万壹万壹万壹亿圆整"));
+	}
+
+	@Test
+	void overflowedAmountWithMoreWan_returnsNull() {
+		// 更长的畸形输入同样必须返回 null
+		assertNull(UpperMoneyConverter.toLower("壹万壹万壹万壹万壹万壹万壹万壹万壹万壹亿圆整"));
+	}
+
+	@Test
+	void amplifiedAmountWithinLong_isParsed() {
+		// 溢出阈值下方：两个"万"前置系数（10^16 量级，仍在 long 内）必须正常解析，
+		// 证明溢出保护没有误伤合法值
+		assertEquals("10001000100000000.00",
+			UpperMoneyConverter.toLower("壹万壹万壹亿圆整"));
+	}
+
+	@Test
+	void maxAmountWithinLong_isParsed() {
+		// 边界：仍在 long 范围内的最大四段金额必须正常解析，不能被溢出保护误伤
+		assertEquals("9999999999999999.00",
+			UpperMoneyConverter.toLower("玖仟玖佰玖拾玖万亿玖仟玖佰玖拾玖亿玖仟玖佰玖拾玖万玖仟玖佰玖拾玖圆整"));
+	}
 }

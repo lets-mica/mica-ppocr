@@ -26,6 +26,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.regex.Matcher;
@@ -462,6 +463,41 @@ class InvoiceParserTest extends ParserTestSupport {
 		InvoiceResult r = parse(PARSER, results);
 		assertEquals("肆佰圆整", r.getTotalAmountUpper());
 		assertEquals("¥400.00", r.getTotalAmountLower());
+	}
+
+	/**
+	 * 繁体大写金额（萬/億）必须能被提取并反推。
+	 *
+	 * <p>大写金额的提取正则（{@code UPPER_MONEY_PATTERN}）与
+	 * {@code UpperMoneyConverter} 的可解析字集必须一致 —— 正则漏掉「萬」「億」时，
+	 * 繁体写法根本进不了 {@code totalAmountUpper}，转换器里的繁体分支形同虚设。
+	 */
+	@Test
+	void parse_vat_totalUpper_traditionalWanYi_isExtracted() {
+		List<PPOcrV6Result> results = CollUtil.listOf(
+			box("价税合计（大写）", 100, 800, 220, 825),
+			box("伍萬億圆整", 240, 800, 330, 825),
+			box("（小写）￥5000000000000.00", 360, 800, 480, 825)
+		);
+		InvoiceResult r = parse(PARSER, results);
+		assertEquals("伍萬億圆整", r.getTotalAmountUpper());
+		// 大写反推 = 5000000000000.00，与 OCR 小写一致 ⇒ 保持 OCR 值
+		assertEquals("¥5000000000000.00", r.getTotalAmountLower());
+	}
+
+	/**
+	 * 繁体大写金额与 OCR 小写不一致时，用大写反推值纠正（验证反推链路真的跑通）。
+	 */
+	@Test
+	void parse_vat_totalLower_traditionalWanYi_fallsBackToUpperCase() {
+		List<PPOcrV6Result> results = CollUtil.listOf(
+			box("价税合计（大写）", 100, 800, 220, 825),
+			box("伍萬億圆整", 240, 800, 330, 825),
+			// OCR 把小写金额认错（少了 4 个 0）
+			box("（小写）￥500000000.00", 360, 800, 480, 825)
+		);
+		InvoiceResult r = parse(PARSER, results);
+		assertEquals("¥5000000000000.00", r.getTotalAmountLower());
 	}
 
 	// ========================================================================
@@ -1094,5 +1130,15 @@ class InvoiceParserTest extends ParserTestSupport {
 			list.add(new PPOcrV6Result(text, score, box));
 		}
 		return list;
+	}
+
+	@Test
+	void parse_typedDateFields() {
+		List<PPOcrV6Result> results = CollUtil.listOf(
+			box("开票日期：2016年06月02日", 1609, 517, 1980, 552)
+		);
+		InvoiceResult r = parse(PARSER, results);
+		assertEquals("2016年06月02日", r.getInvoiceDate());
+		assertEquals(LocalDate.of(2016, 6, 2), r.getInvoiceDateValue());
 	}
 }

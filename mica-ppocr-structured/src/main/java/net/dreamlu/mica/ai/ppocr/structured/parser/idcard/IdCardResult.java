@@ -20,11 +20,18 @@ import lombok.Data;
 import lombok.EqualsAndHashCode;
 import net.dreamlu.mica.ai.ppocr.structured.parser.core.BaseStructuredResult;
 
+import java.time.LocalDate;
+
 /**
  * 身份证 OCR 结构化解析结果（正反面合一）。
  *
  * <p>正面字段：name / gender / nation / birthDate / address / idNumber。
  * <p>反面字段：issuingAuthority / validFrom / validTo。
+ *
+ * <p><b>类型化日期字段</b>：{@code birthDateValue} / {@code validFromValue} /
+ * {@code validToValue} 是同名 String 字段的 {@link LocalDate} 形态 ——
+ * String 字段保持票面原文格式（仅去 OCR 空格），类型化字段给 ISO-8601 形态；
+ * 解析不出时类型化字段为 {@code null}。
  *
  * <p>继承 {@link BaseStructuredResult}：
  * <ul>
@@ -60,10 +67,16 @@ public class IdCardResult extends BaseStructuredResult {
 	 */
 	private String nation;
 	/**
-	 * 出生日期（正面）：已去除 OCR 随机空格的原文格式（如 "1973年10月24日"）；
-	 * 构造 {@code IdCardParser} 时配置了 {@code dateFormat} 则为该格式（如 "1973-10-24"）。
+	 * 出生日期（正面）：已去除 OCR 随机空格的原文格式（如 "1973年10月24日"）。
 	 */
 	private String birthDate;
+	/**
+	 * 出生日期（类型化）：由 {@link #birthDate} 解析而来，ISO-8601 形态（如 1973-10-24）。
+	 *
+	 * <p>解析不出（字段缺失 / 形态非法 / 值为"长期"等非日期）时为 {@code null} ——
+	 * <b>宁可不给日期，也不给假日期</b>。
+	 */
+	private LocalDate birthDateValue;
 	/**
 	 * 住址（正面）
 	 */
@@ -77,12 +90,19 @@ public class IdCardResult extends BaseStructuredResult {
 	 */
 	private String issuingAuthority;
 	/**
-	 * 有效期限起始日期（反面）：已去除 OCR 空格的原文格式（如 "2020.01.01"），
-	 * 或 "长期"；配置了 {@code dateFormat} 时为该格式（如 "2020-01-01"）。
+	 * 有效期限起始日期（反面）：已去除 OCR 空格的原文格式（如 "2020.01.01"），或 "长期"。
 	 */
 	private String validFrom;
+	/**
+	 * 有效期限起始日期（类型化）：由 {@link #validFrom} 解析而来；"长期"等非日期形态为 {@code null}。
+	 */
+	private LocalDate validFromValue;
 	/**
 	 * 有效期限截止日期（反面）：口径同 {@link #validFrom}。
 	 */
 	private String validTo;
+	/**
+	 * 有效期限截止日期（类型化）：由 {@link #validTo} 解析而来；"长期"等非日期形态为 {@code null}。
+	 */
+	private LocalDate validToValue;
 }

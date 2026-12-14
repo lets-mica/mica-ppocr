@@ -20,8 +20,13 @@ import lombok.Data;
 import lombok.EqualsAndHashCode;
 import net.dreamlu.mica.ai.ppocr.structured.parser.core.BaseStructuredResult;
 
+import java.time.LocalDate;
+
 /**
  * 行驶证 OCR 结构化解析结果。
+ *
+ * <p><b>类型化日期字段</b>：{@code issueDateValue} 是 {@link #issueDate} 的 {@link LocalDate} 形态，
+ * 解析不出时为 {@code null}。
  *
  * <p>继承 {@link BaseStructuredResult}：
  * <ul>
@@ -52,4 +57,8 @@ public class VehicleLicenseResult extends BaseStructuredResult {
 	 * 发证日期
 	 */
 	private String issueDate;
+	/**
+	 * 发证日期（类型化）：由 {@link #issueDate} 解析而来，解析不出时为 {@code null}
+	 */
+	private LocalDate issueDateValue;
 }

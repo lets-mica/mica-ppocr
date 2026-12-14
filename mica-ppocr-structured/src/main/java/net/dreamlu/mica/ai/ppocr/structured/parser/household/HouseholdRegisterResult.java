@@ -20,8 +20,14 @@ import lombok.Data;
 import lombok.EqualsAndHashCode;
 import net.dreamlu.mica.ai.ppocr.structured.parser.core.BaseStructuredResult;
 
+import java.time.LocalDate;
+
 /**
  * 户口本（常住人口登记卡）OCR 结构化解析结果。
+ *
+ * <p><b>类型化日期字段</b>：{@code birthDateValue} / {@code moveToCityDateValue} /
+ * {@code registrationDateValue} 是同名 String 字段的 {@link LocalDate} 形态；
+ * 字段本身是自由文本（如"由久居"）或形态非法时为 {@code null}。
  *
  * <p>字段对照表（精简版，仅 15 个核心字段）：
  * <ul>
@@ -85,6 +91,10 @@ public class HouseholdRegisterResult extends BaseStructuredResult {
 	 */
 	private String birthDate;
 	/**
+	 * 出生日期（类型化）：由 {@link #birthDate} 解析而来，解析不出时为 {@code null}
+	 */
+	private LocalDate birthDateValue;
+	/**
 	 * 公民身份号码（18 位）
 	 */
 	private String idNumber;
@@ -105,6 +115,11 @@ public class HouseholdRegisterResult extends BaseStructuredResult {
 	 */
 	private String moveToCityDate;
 	/**
+	 * 何时由何地迁来本市(县)（类型化）：由 {@link #moveToCityDate} 解析而来；
+	 * 值是自由文本（如"由久居"）时为 {@code null}
+	 */
+	private LocalDate moveToCityDateValue;
+	/**
 	 * 何时由何地迁往本址（如"1994年07月27日因出生迁来"/"因购房"）
 	 */
 	private String moveToAddress;
@@ -112,4 +127,8 @@ public class HouseholdRegisterResult extends BaseStructuredResult {
 	 * 登记日期（"yyyy 年 MM 月 dd 日"）
 	 */
 	private String registrationDate;
+	/**
+	 * 登记日期（类型化）：由 {@link #registrationDate} 解析而来，解析不出时为 {@code null}
+	 */
+	private LocalDate registrationDateValue;
 }

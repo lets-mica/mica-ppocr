@@ -20,11 +20,17 @@ import lombok.Data;
 import lombok.EqualsAndHashCode;
 import net.dreamlu.mica.ai.ppocr.structured.parser.core.BaseStructuredResult;
 
+import java.time.LocalDate;
+
 /**
  * 机动车驾驶证 OCR 结构化解析结果。
  *
  * <p>典型字段：证号、姓名、性别、国籍、住址、出生日期、首次领证日期、准驾车型、
  * 有效期限起始、有效期限截止。
+ *
+ * <p><b>类型化日期字段</b>：{@code birthDateValue} / {@code issueDateValue} /
+ * {@code validFromValue} / {@code validToValue} 是同名 String 字段的 {@link LocalDate} 形态，
+ * 解析不出时为 {@code null}。
  *
  * <p>继承 {@link BaseStructuredResult}：
  * <ul>
@@ -61,9 +67,17 @@ public class DriverLicenseResult extends BaseStructuredResult {
 	 */
 	private String birthDate;
 	/**
+	 * 出生日期（类型化）：由 {@link #birthDate} 解析而来，解析不出时为 {@code null}
+	 */
+	private LocalDate birthDateValue;
+	/**
 	 * 首次领证日期
 	 */
 	private String issueDate;
+	/**
+	 * 首次领证日期（类型化）：由 {@link #issueDate} 解析而来，解析不出时为 {@code null}
+	 */
+	private LocalDate issueDateValue;
 	/**
 	 * 准驾车型
 	 */
@@ -77,7 +91,15 @@ public class DriverLicenseResult extends BaseStructuredResult {
 	 */
 	private String validFrom;
 	/**
+	 * 有效期限起始日期（类型化）：由 {@link #validFrom} 解析而来，解析不出时为 {@code null}
+	 */
+	private LocalDate validFromValue;
+	/**
 	 * 有效期限截止日期
 	 */
 	private String validTo;
+	/**
+	 * 有效期限截止日期（类型化）：由 {@link #validTo} 解析而来，解析不出时为 {@code null}
+	 */
+	private LocalDate validToValue;
 }
