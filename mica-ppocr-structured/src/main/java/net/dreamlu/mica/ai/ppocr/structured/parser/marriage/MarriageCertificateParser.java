@@ -245,7 +245,9 @@ public class MarriageCertificateParser extends BaseStructuredParser<MarriageCert
 	}
 
 	/**
-	 * 性别只使用本栏 OCR 值；支持倾斜导致“女”与“性别”标签左右交叠的场景。
+	 * 性别兜底：性别只使用本栏 OCR 值；支持两种场景 ——
+	 * ① 倾斜导致"女"与"性别"标签左右交叠；
+	 * ② 标签本身缺失。
 	 */
 	private static ParsedField parseGenderInPersonRow(List<PPOcrV6Result> results,
 											 PPOcrV6Result nameLabel, int minY, int maxY) {
@@ -365,6 +367,16 @@ public class MarriageCertificateParser extends BaseStructuredParser<MarriageCert
 			return ParsedField.missing();
 		}
 		LabeledMatch match = matchPersonValue(results, nearestLabel, label, minY, maxY);
+		if ("性别".equals(label)) {
+			// 标签在位、但按"标签右侧取值"取不到性别值时，同样走本栏兜底：
+			// 证件倾斜会让值框起点落在标签框内部（"性别"框 759~831 与"女"框 809~931 左右交叠），
+			// 此时值框被"必须位于标签右侧"的规则滤掉 ⇒ 性别恒为 null。
+			String gender = match.hasValue() ? extract(valuePattern, match.value()) : null;
+			if (gender == null || gender.isEmpty()) {
+				return parseGenderInPersonRow(results, nameLabel, minY, maxY);
+			}
+			return LabelMatcher.toParsedField(match, FieldSource.LABEL, gender);
+		}
 		if (!match.hasValue()) {
 			return ParsedField.missing();
 		}
