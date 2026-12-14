@@ -1239,19 +1239,17 @@ public final class PPOcrV6Engine implements Closeable {
 	 * @return 长度为 {@code elementCount} 的数组；底层数组长度恰好匹配时即该数组本身
 	 */
 	static float[] toFloatArray(FloatBuffer buf, int elementCount) {
-		if (buf.hasArray()) {
+		if (buf.hasArray() && buf.arrayOffset() == 0 && buf.position() == 0) {
 			float[] arr = buf.array();
 			if (arr.length == elementCount) {
 				// 零拷贝：直接返回底层数组（只读使用，不做任何写入）
 				return arr;
 			}
-			if (arr.length > elementCount) {
-				float[] head = new float[elementCount];
-				System.arraycopy(arr, 0, head, 0, elementCount);
-				return head;
-			}
 		}
-		// 兜底：direct buffer（未来 ORT 变更）或长度不匹配时，走一次批量拷贝
+		// 兜底：direct buffer（未来 ORT 变更）、带偏移的 buffer 视图，或长度不匹配时，
+	// 走一次批量拷贝。注意必须从 position() 起读，而不是从 array()[0] 起 ——
+	// slice()/asFloatBuffer() 得到的带偏移视图其 arrayOffset() 可能非 0，
+	// 直接按 arr[0..] 拷贝会静默读到错位数据（零拷贝分支同理，故上面也校验了偏移）。
 		float[] data = new float[elementCount];
 		buf.rewind();
 		buf.get(data, 0, Math.min(elementCount, buf.remaining()));

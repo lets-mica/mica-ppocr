@@ -31,6 +31,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * 引擎读取 ONNX Runtime 输出张量的<b>零拷贝路径</b>测试。
@@ -104,6 +105,20 @@ class PPOcrV6EngineTensorAccessTest {
 		assertEquals(3, actual.length);
 		assertArrayEquals(new float[]{1f, 2f, 3f}, actual);
 		assertNotSame(buf.array(), actual, "长度不匹配时必须拷贝，不能返回超长的底层数组");
+	}
+
+	@Test
+	void toFloatArray_offsetBuffer_readsFromViewStartNotArrayStart() {
+		// 带偏移的 buffer 视图（slice/position 后）：底层数组长度 == elementCount 也不能零拷贝，
+		// 否则会读到 array[0..] 而非视图的首元素。撤回 arrayOffset 校验此测试必红。
+		FloatBuffer backing = FloatBuffer.wrap(new float[]{99f, 1f, 2f, 3f, 4f});
+		backing.position(1);
+		FloatBuffer offsetView = backing.slice();   // arrayOffset()==1, 逻辑首元素=1f
+		assertTrue(offsetView.hasArray(), "前置条件：slice 后仍由堆数组支撑");
+		assertEquals(1, offsetView.arrayOffset(), "前置条件：视图带偏移");
+		float[] actual = PPOcrV6Engine.toFloatArray(offsetView, 4);
+		assertArrayEquals(new float[]{1f, 2f, 3f, 4f}, actual);
+		assertNotSame(offsetView.array(), actual, "带偏移的视图必须拷贝，不能返回底层数组");
 	}
 
 	@Test

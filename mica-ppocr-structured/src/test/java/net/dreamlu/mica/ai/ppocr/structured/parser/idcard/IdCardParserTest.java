@@ -115,6 +115,33 @@ class IdCardParserTest extends ParserTestSupport {
 	}
 
 	@Test
+	void parse_back_validTermMergedWithLabel() {
+		// OCR 把「有效期限」与日期识别成同一框：修正前 prefix/正则兜底都失败 ⇒ 有效期双 null。
+		List<PPOcrV6Result> results = CollUtil.listOf(
+			box("签发机关", 200, 320, 300, 350),
+			box("测试公安局甲区分局", 320, 320, 580, 350),
+			box("有效期限2020.01.01-2030.01.01", 200, 380, 460, 410)
+		);
+		IdCardResult r = parse(new IdCardParser(null), results);
+		assertEquals(IdCardSide.BACK, r.getSide());
+		assertEquals("2020.01.01", r.getValidFrom());
+		assertEquals("2030.01.01", r.getValidTo());
+	}
+
+	@Test
+	void parse_back_longTermMergedWithLabel() {
+		// 「有效期限长期」合并框同样要能剥出「长期」
+		List<PPOcrV6Result> results = CollUtil.listOf(
+			box("签发机关", 200, 320, 300, 350),
+			box("测试公安局甲区分局", 320, 320, 580, 350),
+			box("有效期限长期", 200, 380, 300, 410)
+		);
+		IdCardResult r = parse(new IdCardParser(null), results);
+		assertEquals("长期", r.getValidFrom());
+		assertEquals("长期", r.getValidTo());
+	}
+
+	@Test
 	void parse_back_longTerm() {
 		// 模拟新版反面：长期有效
 		List<PPOcrV6Result> results = CollUtil.listOf(

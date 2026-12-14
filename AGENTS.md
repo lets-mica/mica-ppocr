@@ -672,6 +672,13 @@ The pipeline flows: **detect → sort boxes → crop → recognize**.
 
   - `matchValue` / `matchValueWithBox` 标签定位 + 位置匹配（`WithBox` 版返回 `LabeledMatch(value, box)`，
     供解析器回填 `fieldBoxes`）；
+    ⚠️ **x/y 都带微小容差**：x 中心容差取 `rightOverlapTolerance`（默认 5，此前是 2px 硬编码且传参空转），
+    y 容差固定 2px（`LabelMatcher.java` 的 `matchValueByCenterWithBox`）。倾斜证件中值框相对标签整体
+    下沉 1~2px 时零容差会把值框整条滤掉；但**不能用标签高度的一半当容差** —— 实测会把相邻行的框
+    也纳进来，导致出租车票时间错配、户口本 `workplace` 丢失。改动此处必须跑 21 份 OCR 快照字段基线比对。
+    ⚠️ **「正则兜底」有两个 API，语义不同**：`matchPatternWithBox` 是**全匹配**（`matches()`），
+    `matchSubstringWithBox` 是**子串**（`find()`）。合并框（「有效期限2010.01.01-...」）走前者会失败，
+    必须用后者；多个解析器曾因接错这个 API 而丢字段。
 
   - `findLabelBox` 支持 OCR 残缺标签模糊匹配；
     ⚠️ **查找顺序有讲究**：`完整等于 > 以标签开头 > 相邻片段拼接 > fragment 回退 > 别名兜底`。
@@ -1005,7 +1012,8 @@ CV_32F 中间 Mat。实测收益：
 - det 输出在原图分辨率下（2208×2976）可达 **26 MB**
 
 ⇒ **取数一律走 `PPOcrV6Engine.toFloatArray(FloatBuffer, int)`**（包级可见，仅供测试对拍）：
-`buf.hasArray()` 为真且长度恰好匹配时直接返回 `buf.array()`，**零拷贝**；否则兜底回一次批量拷贝。
+`buf.hasArray()` 为真、`arrayOffset()==0`、`position()==0` 且长度恰好匹配时直接返回 `buf.array()`，**零拷贝**；否则兜底回一次批量拷贝。
+⚠️ **必须校验 `arrayOffset()` / `position()`**：ORT 当前返回的是 offset=0 的 `HeapFloatBuffer`，但一旦升级后返回 `slice()` 式的带偏移视图，只判 `hasArray()` 就会静默读到错位数据（不抛异常、直接算错框和文本）。回归测试 `PPOcrV6EngineTensorAccessTest#toFloatArray_offsetBuffer_readsFromViewStartNotArrayStart`（撤掉校验即红）。
 `get(float[])` 是逐值拷贝，与底层数组是同一批 float 的同一批位模式 ⇒ **逐位相同**，识别结果不变。
 
 三个必须记住的细节：

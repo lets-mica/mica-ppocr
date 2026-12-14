@@ -39,6 +39,28 @@ class LabelMatcherTest {
 	}
 
 	@Test
+	void matchValue_toleratesOnePixelVerticalShift() {
+		// 倾斜版面：值框相对标签框下沉 1px，几何上不再严格重叠。
+		// 修正前 y 零容差 ⇒ 取不到值（LABEL_WITHOUT_VALUE）；修正后应命中。
+		List<PPOcrV6Result> results = CollUtil.listOf(
+			box("姓名", 100, 100, 160, 140),
+			box("张三", 200, 141, 260, 181)
+		);
+		assertEquals("张三", LabelMatcher.matchValue(results, "姓名"));
+	}
+
+	@Test
+	void matchValueWithBox_customToleranceActuallyTakesEffect() {
+		// rightOverlapTolerance 此前是空转的死参数：值框中心 x 比标签中心左 8px 时，
+		// 默认容差 5 取不到、传 12 能取到 —— 参数真正参与判定。
+		List<PPOcrV6Result> shifted = CollUtil.listOf(
+			box("姓名", 100, 100, 160, 140),
+			box("张三", 112, 100, 132, 140)   // 中心 x=122
+		);
+		assertEquals("张三", LabelMatcher.matchValueWithBox(shifted, "姓名", 12).value());
+	}
+
+	@Test
 	void matchValue_findsRightOfLabel() {
 		// 标签在左、值在右、同 y 范围
 		List<PPOcrV6Result> results = CollUtil.listOf(

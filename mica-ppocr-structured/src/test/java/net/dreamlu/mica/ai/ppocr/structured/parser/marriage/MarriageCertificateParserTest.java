@@ -201,6 +201,30 @@ class MarriageCertificateParserTest extends ParserTestSupport {
 	}
 
 	@Test
+	void parse_nameAndIdNumberWhenValueBoxOverlapsLabel() {
+		// 合成数据 + 倾斜版面坐标：姓名/证件号值框起点落进标签框内部（交叠 > 10px）。
+		// 修正前：10px 规则把值框整条滤掉且无兜底 ⇒ 姓名/证件号恒 null。
+		List<PPOcrV6Result> results = CollUtil.listOf(
+			box("持证人", 50, 100, 130, 125),
+			box("测试持证人", 160, 100, 280, 125),
+			box("登记日期", 50, 150, 140, 175),
+			box("2009年2月18日", 160, 150, 340, 175),
+			box("结婚证字号", 50, 200, 160, 225),
+			box("测试结字010901616", 180, 200, 400, 225),
+			box("姓名", 50, 300, 200, 325),
+			box("测试甲", 165, 300, 300, 325),       // 起点 165 <= 200-10：交叠 35px
+			box("性别", 400, 300, 450, 325),
+			box("女", 500, 300, 530, 325),
+			box("身份证件号", 50, 380, 210, 405),
+			box("110101198801280027", 190, 380, 450, 405) // 起点 190 <= 210-10：交叠 20px
+		);
+		MarriageCertificateResult r = parse(new MarriageCertificateParser(null), results);
+		assertNotNull(r.getHolder());
+		assertEquals("测试甲", r.getHolder().getName());
+		assertEquals("110101198801280027", r.getHolder().getIdNumber());
+	}
+
+	@Test
 	void parse_emptyResults() {
 		MarriageCertificateResult r = parse(new MarriageCertificateParser(null), CollUtil.<PPOcrV6Result>listOf());
 		assertNotNull(r);

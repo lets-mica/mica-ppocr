@@ -164,7 +164,7 @@ public class LabelMatcher {
 	 * @return 字段值 + 值框
 	 */
 	public static LabeledMatch matchValueWithBox(List<PPOcrV6Result> results, String label, int rightOverlapTolerance) {
-		return matchValueByCenterWithBox(results, label);
+		return matchValueByCenterWithBox(results, label, rightOverlapTolerance);
 	}
 
 	/**
@@ -175,7 +175,14 @@ public class LabelMatcher {
 	 * @return 字段值 + 值框；未匹配到时返回仅含 null value 的 LabeledMatch
 	 */
 	public static LabeledMatch matchValueByCenterWithBox(List<PPOcrV6Result> results, String label) {
-		return matchValueByCenterWithBox(results, label, findLabelHit(results, label));
+		return matchValueByCenterWithBox(results, label, findLabelHit(results, label), DEFAULT_RIGHT_OVERLAP_TOLERANCE);
+	}
+
+	/**
+	 * 按"标签右侧 + y 重叠 + 最左"策略取字段值 + 匹配框（自定义横向容差）。
+	 */
+	static LabeledMatch matchValueByCenterWithBox(List<PPOcrV6Result> results, String label, int rightOverlapTolerance) {
+		return matchValueByCenterWithBox(results, label, findLabelHit(results, label), rightOverlapTolerance);
 	}
 
 	/**
@@ -191,7 +198,7 @@ public class LabelMatcher {
 	 * @return 字段值 + 值框；未匹配到时返回仅含 null value 的 LabeledMatch
 	 */
 	private static LabeledMatch matchValueByCenterWithBox(List<PPOcrV6Result> results, String label,
-														   LabelHit labelHit) {
+														   LabelHit labelHit, int rightOverlapTolerance) {
 		if (labelHit == null) {
 			// 字段级探测未命中是**正常结果**而非异常，故用 debug：
 			// ① 版面本身可能没有该字段（如身份证反面无"姓名"、副页无"号牌号码"）；
@@ -227,10 +234,17 @@ public class LabelMatcher {
 			if (!text.equals(label) && text.length() < label.length() && label.contains(text)) continue;
 			int x0 = minX(r);
 			int rCenterX = (x0 + maxX(r)) / 2;
-			// 容忍 2px 中心 x 偏差：旋转卡片中"值框正下方"或"值框紧贴 label 左边"时 rCenterX 可能
+			// 容忍中心 x 偏差：旋转卡片中"值框正下方"或"值框紧贴 label 左边"时 rCenterX 可能
 			// 略小于 labelCenterX（如"性别"label 与"男民族汉"值框同 x 范围、上下堆叠）。
-			if (rCenterX < labelCenterX - 2) continue;
-			if (maxY(r) < labelMinY || minY(r) > labelMaxY) continue;
+			// 容差由调用方传入（默认 DEFAULT_RIGHT_OVERLAP_TOLERANCE），此前写死 2px 且
+			// rightOverlapTolerance 参数是空转的死参数。
+			if (rCenterX < labelCenterX - rightOverlapTolerance) continue;
+			// y 方向也要容差：倾斜证件中标签与值同属一视觉行，但 Δx 位移会转换成 Δy，
+			// 值框相对标签整体下沉 1~2px 时，零容差的「必须几何重叠」会把值框整条滤掉。
+			// ⚠️ 容差必须极小（2px）：标签高度的一半会把相邻行的框也纳进来，实测导致
+			// 出租车票时间错配、户口本 workplace 丢失。这里只吸收 OCR 框边界抖动。
+			int yTolerance = 2;
+			if (maxY(r) < labelMinY - yTolerance || minY(r) > labelMaxY + yTolerance) continue;
 			// 综合打分：x 距离 label 边为主权重（值框通常紧邻 label 右侧同行），
 			// y 中心偏离为次要打破平局。
 			// 用 |dx| 对称处理：旋转卡片中"值框紧贴 label 下方"时 dx 可能是负数，
@@ -265,7 +279,7 @@ public class LabelMatcher {
 		// 标签定位只做一次：原先这里先调 matchValueByCenterWithBox（其内部已 findLabelHit），
 		// 失败后又调一次 findLabelHit ⇒ 同一次取值把标签回退链跑了两遍。
 		LabelHit labelHit = findLabelHit(results, label);
-		LabeledMatch center = matchValueByCenterWithBox(results, label, labelHit);
+		LabeledMatch center = matchValueByCenterWithBox(results, label, labelHit, DEFAULT_RIGHT_OVERLAP_TOLERANCE);
 		if (center.hasValue()) {
 			return center;
 		}

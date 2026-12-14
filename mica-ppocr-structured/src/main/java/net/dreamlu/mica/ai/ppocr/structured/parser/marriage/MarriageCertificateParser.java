@@ -366,7 +366,7 @@ public class MarriageCertificateParser extends BaseStructuredParser<MarriageCert
 		if (nearestLabel == null) {
 			return ParsedField.missing();
 		}
-		LabeledMatch match = matchPersonValue(results, nearestLabel, label, minY, maxY);
+		LabeledMatch match = matchPersonValue(results, nearestLabel, label, minY, maxY, valuePattern);
 		if ("性别".equals(label)) {
 			// 标签在位、但按"标签右侧取值"取不到性别值时，同样走本栏兜底：
 			// 证件倾斜会让值框起点落在标签框内部（"性别"框 759~831 与"女"框 809~931 左右交叠），
@@ -392,7 +392,7 @@ public class MarriageCertificateParser extends BaseStructuredParser<MarriageCert
 	 * 不再因另一栏的性别框离本栏更近而串值。
 	 */
 	private static LabeledMatch matchPersonValue(List<PPOcrV6Result> results, PPOcrV6Result labelBox,
-										  String label, int minY, int maxY) {
+											  String label, int minY, int maxY, Pattern valuePattern) {
 		String merged = mergedValue(labelBox, label);
 		if (merged != null) {
 			return LabeledMatch.of(merged, labelBox);
@@ -436,6 +436,43 @@ public class MarriageCertificateParser extends BaseStructuredParser<MarriageCert
 			int score = dx * 10 + dy;
 			if (score < bestScore) {
 				bestScore = score;
+				best = r;
+			}
+		}
+		if (best != null) {
+			return LabeledMatch.of(best.text(), best);
+		}
+		// 宽松规则（仅当严格规则一无所获时）：倾斜会让值框起点落进标签框内部（交叠 >10px），
+		// 此时不能再用几何一刀切 —— 改为「文本能通过本字段正则」才收，避免把左列标签当值。
+		for (PPOcrV6Result r : results) {
+			if (r == labelBox || LabelMatcher.minY(r) < minY || LabelMatcher.minY(r) >= maxY) {
+				continue;
+			}
+			String text = r.text();
+			if (text == null || text.isEmpty() || isKnownLabel(text)) {
+				continue;
+			}
+			if (LabelMatcher.maxY(r) < labelMinY || LabelMatcher.minY(r) > labelMaxY) {
+				continue;
+			}
+			int x0 = LabelMatcher.minX(r);
+			if (x0 >= nextLabelX) {
+				continue;
+			}
+			String value = valuePattern == null ? compact(text) : extract(valuePattern, text);
+			if (value == null || value.isEmpty()) {
+				continue;
+			}
+			// 姓名（无正则）时排除证件号/日期形态，避免把同栏其它字段当姓名
+			if (valuePattern == null
+				&& (ID_NUMBER_PATTERN.matcher(value).matches() || extractDate(value) != null)) {
+				continue;
+			}
+			int dx2 = Math.abs(x0 - labelMaxX);
+			int dy2 = Math.abs((LabelMatcher.minY(r) + LabelMatcher.maxY(r)) / 2 - labelCenterY);
+			int score2 = dx2 * 10 + dy2;
+			if (score2 < bestScore) {
+				bestScore = score2;
 				best = r;
 			}
 		}

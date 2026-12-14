@@ -65,7 +65,7 @@ public class DriverLicenseParser extends BaseStructuredParser<DriverLicenseResul
 	/**
 	 * 准驾车型：1~2 个大写字母 + 0~1 个数字（"C1"/"A2"/"B2"/"A1A2"/"C1E"）。
 	 */
-	private static final Pattern VEHICLE_CLASS_PATTERN = Pattern.compile("[A-Z][0-9]?[A-Z0-9]?");
+	private static final Pattern VEHICLE_CLASS_PATTERN = Pattern.compile("[A-Z][0-9]?[A-Z0-9]?[0-9]?");
 	/**
 	 * 有效期限：yyyy-MM-dd 至 yyyy-MM-dd。
 	 */
@@ -176,8 +176,10 @@ public class DriverLicenseParser extends BaseStructuredParser<DriverLicenseResul
 	 * 姓名：标签定位（独立"姓名"框 或 "姓名 Name"合并框）。
 	 */
 	private static ParsedField parseName(List<PPOcrV6Result> results) {
-		// "姓名 Name" 合并框走 prefix 路径命中；"Name" 单字 fragment 不会命中（label="姓名"不含"Name"）
-		LabelMatcher.LabeledMatch match = LabelMatcher.matchValueWithBox(results, "姓名");
+		// "姓名 Name" / "姓名张三" 合并框必须走 prefix 路径：
+	// matchValueWithBox 对合并框主动返回 null（见 LabelMatcher 的合并框分支），
+	// 只有 matchValueFromPrefixWithBox 才会从"姓名张三"里剥出姓名。
+		LabelMatcher.LabeledMatch match = LabelMatcher.matchValueFromPrefixWithBox(results, "姓名");
 		if (match.hasValue()) {
 			return LabelMatcher.toParsedField(match, FieldSource.LABEL);
 		}

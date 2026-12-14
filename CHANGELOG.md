@@ -9,6 +9,10 @@
 - fix(structured): 大写金额反推在金额超出 long 范围时判为解析失败 —— 畸形输入（如连续多个「万」）会让金额溢出，回绕后是一个凭空捏造的巨额且不是空值，会被兜底逻辑当成有效值去覆盖 OCR 正确识别的小写金额；现溢出即放弃覆盖。回归测试见 `UpperMoneyConverterTest`。
 - fix(structured): 行驶证的新能源号牌不再少一位 —— 号牌正则原先只收 4~5 位数字字母，8 位新能源号牌（如 "粤BD00001"）过不了严格校验、退到子串搜索后仍被截掉末位，号牌号码恒少一位；现覆盖 6~8 位全部形态（大型新能源 6 位、普通小汽车 7 位、小型新能源 8 位，及 7~8 位挂车）。⚠️ 行为变更：新能源号牌字段值由 7 位变为完整 8 位。回归测试见 `VehicleLicenseParserTest`。
 - fix(structured): 结婚证在证件倾斜、性别值框与标签框左右交叠时不再丢失性别 —— 值框起点落在标签框内部时会被「必须位于标签右侧」的取值规则滤掉，而兜底只在标签缺失时才触发 ⇒ 双方性别恒为 null；现标签在位但取不到值时同样走本栏兜底。⚠️ 行为变更：这类版式的持证人 / 配偶性别由 null 变为有值。回归测试见 `MarriageCertificateParserTest`。
+- fix(structured): 公共取值层容忍值框相对标签框的微小纵向错位 —— `LabelMatcher` 原先要求值框与标签框几何上严格 y 重叠，倾斜证件中值框整体下沉 1~2px 即被滤掉 ⇒ 字段丢失；现给 y 判定加 2px 容差。⚠️ 行为变更：这类倾斜版面的字段由 null 变为有值；21 份真实 OCR 快照字段值零变化。回归测试见 `LabelMatcherTest`。
+- fix(structured): `rightOverlapTolerance` 参数不再是空转死参数 —— 该参数自初始版本起就被丢弃，按 javadoc 调容差不产生任何效果；现已接入取值判定，调大容差可容忍值框中心落在标签中心左侧。回归测试见 `LabelMatcherTest`。
+- fix(structured): 结婚证/驾驶证/身份证在标签与值合并成一框时不再丢字段 —— 结婚证姓名与身份证件号、驾驶证姓名与准驾车型、身份证有效期限（含「长期」）原先因取值入口不认合并框或正则覆盖不全而恒为 null；现统一走前缀剥值、放宽准驾车型正则到 4 字符（支持 A1A2）、正则兜底改子串语义。⚠️ 行为变更：这些版面的对应字段由 null 变为有值。回归测试见 `MarriageCertificateParserTest` / `DriverLicenseParserTest` / `IdCardParserTest`。
+- fix(core): ONNX Runtime 输出张量的零拷贝读取增加 buffer 偏移校验 —— 原先只检查 `hasArray()`，若 ORT 升级后返回带 `arrayOffset()` 的堆 buffer 视图，会静默读到错位数据（检测框/识别文本出错且不报错）；现偏移或非零 position 一律回退拷贝。回归测试见 `PPOcrV6EngineTensorAccessTest`。
 
 ### v1.2.6 - 2026-11-13
 - feat(structured): 身份证 / 驾驶证 / 银行卡补上 `fieldBoxes` 回填 —— 10 个内置解析器现已全部支持 `fieldBoxes`，字段可视化与高亮定位不必再自己按文本二次匹配。⚠️ 行为变更：这 3 个解析器的 `fieldBoxes` 由空 map 变为有内容。

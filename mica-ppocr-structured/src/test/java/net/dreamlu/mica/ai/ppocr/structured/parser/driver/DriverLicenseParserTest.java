@@ -149,6 +149,32 @@ class DriverLicenseParserTest extends ParserTestSupport {
 	}
 
 	@Test
+	void parse_nameWhenLabelAndValueMergedInOneBox() {
+		// OCR 把「姓名」标签与姓名识别成同一框：修正前用 matchValueWithBox 恒 null。
+		List<PPOcrV6Result> results = CollUtil.listOf(
+			box("证号", 100, 100, 160, 125),
+			box("210282198809294228", 200, 100, 440, 125),
+			box("姓名张三", 100, 150, 220, 175),
+			box("性别", 320, 150, 370, 175),
+			box("女", 380, 160, 420, 200)
+		);
+		DriverLicenseResult r = parse(new DriverLicenseParser(null), results);
+		assertEquals("张三", r.getName());
+	}
+
+	@Test
+	void parse_vehicleClassFourCharacters() {
+		// 多证司机准驾车型 "A1A2"：修正前正则最多 3 字符 ⇒ 严格分支与兜底分支都失败，字段恒 null。
+		List<PPOcrV6Result> results = buildSampleOcr(
+			"210282198809294228", "测试甲", "男", "中国", "测试省甲市甲区",
+			"1988-09-29", "2015-05-18", "A1A2",
+			"测试省公", "公安局公安", "交通管理局", "2015-05-18 至 2021-05-18"
+		);
+		DriverLicenseResult r = parse(new DriverLicenseParser(null), results);
+		assertEquals("A1A2", r.getVehicleClass());
+	}
+
+	@Test
 	void parse_emptyResults() {
 		DriverLicenseResult r = parse(new DriverLicenseParser(null), CollUtil.listOf());
 		assertNotNull(r);

@@ -722,9 +722,17 @@ public class IdCardParser extends BaseStructuredParser<IdCardResult> {
 	 * @return 有效期限的原始匹配结果；未匹配到时 value 为 null
 	 */
 	private static LabelMatcher.LabeledMatch parseValidTerm(List<PPOcrV6Result> results) {
-		LabelMatcher.LabeledMatch labelValue = LabelMatcher.matchValueWithBox(results, "有效期限");
+		// 合并框（"有效期限2010.01.01-2030.01.01" / "有效期限长期"）必须走 prefix 路径剥值，
+		// matchValueWithBox 对合并框主动返回 null。
+		LabelMatcher.LabeledMatch labelValue = LabelMatcher.matchValueFromPrefixWithBox(results, "有效期限");
 		if (!labelValue.hasValue()) {
-			labelValue = LabelMatcher.matchPatternWithBox(results, VALID_TERM_PATTERN, false);
+			// 正则兜底用子串语义（matchSubstringWithBox）：标签没定位到时，纯值框或合并框
+			// 都能从中剥出日期；全匹配的 matchPatternWithBox 遇到合并框会再次失败。
+			labelValue = LabelMatcher.matchSubstringWithBox(results,
+				text -> {
+					java.util.regex.Matcher m = VALID_TERM_PATTERN.matcher(text == null ? "" : text);
+					return m.find() ? m.group() : null;
+				});
 		}
 		if (!labelValue.hasValue()) {
 			log.debug("身份证解析：未匹配到有效期限（标签定位与「YYYY.MM.DD[-YYYY.MM.DD]」正则兜底都没命中；仅反面需要此字段）");
