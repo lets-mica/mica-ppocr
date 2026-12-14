@@ -180,6 +180,71 @@ class VehicleLicenseParserTest extends ParserTestSupport {
 	}
 
 	@Test
+	void parse_newEnergyPlateKeepsAllEightChars() {
+		// 新能源小型汽车号牌 8 位（简称+字母+6 位数字字母，如 "粤BD00001"），
+		// 旧正则只收 4~5 位 ⇒ 严格校验失败后子串搜索仍截掉末位，号牌号码恒少一位
+		List<PPOcrV6Result> results = CollUtil.listOf(
+			box("号牌号码", 50, 143, 108, 162),
+			box("粤BD00001", 115, 147, 215, 170),
+			box("车辆类型", 233, 154, 285, 167),
+			box("小型普通客车", 306, 144, 448, 168)
+		);
+		VehicleLicenseResult r = parse(new VehicleLicenseParser(null), results);
+		assertEquals("粤BD00001", r.getPlateNo());
+	}
+
+	@Test
+	void parse_newEnergyPlateMergedWithLabel() {
+		// 新能源 8 位号牌与标签识别成单框 "号牌号码粤BD00001"（合并框剥前缀）
+		List<PPOcrV6Result> results = CollUtil.listOf(
+			box("号牌号码粤BD00001", 1136, 240, 1345, 271),
+			box("车辆类型", 599, 340, 687, 358),
+			box("小型普通客车", 718, 323, 926, 359)
+		);
+		VehicleLicenseResult r = parse(new VehicleLicenseParser(null), results);
+		assertEquals("粤BD00001", r.getPlateNo());
+	}
+
+	@Test
+	void parse_newEnergyPlateFallbackByRegex() {
+		// 新能源 8 位号牌 + "号牌号码" 标签缺失，走正则子串搜索兜底
+		List<PPOcrV6Result> results = CollUtil.listOf(
+			box("粤BD00001", 100, 200, 220, 230),
+			box("车辆类型", 100, 300, 180, 320)
+		);
+		VehicleLicenseResult r = parse(new VehicleLicenseParser(null), results);
+		assertEquals("粤BD00001", r.getPlateNo());
+	}
+
+	@Test
+	void parse_newEnergyTrailerPlateKeepsAllEightChars() {
+		// 新能源挂车号牌 8 位（简称+字母+5 位数字字母+挂，如 "粤BD0001挂"）：
+		// "挂"分支须排在前，否则先被无"挂"分支截成 7 位
+		List<PPOcrV6Result> results = CollUtil.listOf(
+			box("号牌号码", 50, 143, 108, 162),
+			box("粤BD0001挂", 115, 147, 215, 170),
+			box("车辆类型", 233, 154, 285, 167),
+			box("重型半挂牵引车", 306, 144, 448, 168)
+		);
+		VehicleLicenseResult r = parse(new VehicleLicenseParser(null), results);
+		assertEquals("粤BD0001挂", r.getPlateNo());
+	}
+
+	@Test
+	void parse_largeNewEnergyPlateSixChars() {
+		// 大型新能源汽车号牌 6 位（简称+字母+4 位数字字母，如 "粤BD001"）：
+		// 正则下界须保持 4 位，否则 6 位形态被拒
+		List<PPOcrV6Result> results = CollUtil.listOf(
+			box("号牌号码", 50, 143, 108, 162),
+			box("粤BD001", 115, 147, 205, 170),
+			box("车辆类型", 233, 154, 285, 167),
+			box("重型半挂牵引车", 306, 144, 448, 168)
+		);
+		VehicleLicenseResult r = parse(new VehicleLicenseParser(null), results);
+		assertEquals("粤BD001", r.getPlateNo());
+	}
+
+	@Test
 	void parse_plateMergedWithLabel() {
 		// OCR 把"号牌号码"标签和值识别成单框 "号牌号码津A00000"（合并框剥前缀）
 		List<PPOcrV6Result> results = CollUtil.listOf(

@@ -59,11 +59,28 @@ public class VehicleLicenseParser extends BaseStructuredParser<VehicleLicenseRes
 	private static final String PLATE_PROVINCES =
 		"京津沪渝冀豫云辽黑湘皖鲁新苏浙赣鄂桂甘晋蒙陕吉闽贵粤青藏川宁琼使领港澳学警";
 	/**
-	 * 车牌正则：首字限定为合法省简称，兼容普通车牌（省简称+字母+5~6位数字字母）
-	 * 与挂车车牌（省简称+字母+4~5位数字字母+挂）。如 "鲁A12345"、"津A0000挂"、"京A0000挂"。
+	 * 车牌骨架：省简称 + 字母 + 数字字母序列。
+	 */
+	private static final String PLATE_CORE = "[" + PLATE_PROVINCES + "][A-Z][A-Z0-9]";
+	/**
+	 * 车牌正则：首字限定为合法省简称，兼容 GA 36.1《机动车号牌》的两类形态：
+	 * <ul>
+	 *   <li>无"挂"后缀：省简称 + 字母 + 4~6 位数字字母 ⇒ 6~8 位。
+	 *       6 位＝大型新能源汽车（"粤BD123"）、7 位＝普通小汽车（"鲁A12345"）、
+	 *       8 位＝小型新能源汽车（"粤BD12345"）；</li>
+	 *   <li>带"挂"后缀：省简称 + 字母 + 4~5 位数字字母 + "挂" ⇒ 7~8 位。
+	 *       7 位＝普通挂车（"津A0000挂"）、8 位＝新能源挂车（"粤BD1234挂"）。</li>
+	 * </ul>
+	 *
+	 * <p>⚠️ "挂"后缀分支必须排在前：无"挂"分支允许 4 位数字字母，
+	 * 若先匹配它，新能源挂车（8 位）会被截成 7 位（丢末位）。
+	 *
+	 * <p>⚠️ 上界由 5 放宽到 6 是为了覆盖 8 位新能源号牌：旧表达式只收 4~5 位，
+	 * 8 位号牌过不了严格校验、退到子串搜索后仍被截掉末位 ⇒ 号牌号码恒少一位
+	 * （"粤BD12345" 被读成 "粤BD1234"）。下界保持 4：6 位大型新能源与 7 位挂车都靠它。
 	 */
 	private static final Pattern PLATE_PATTERN =
-		Pattern.compile("[" + PLATE_PROVINCES + "][A-Z][A-Z0-9]{4,5}挂?");
+		Pattern.compile(PLATE_CORE + "{4,5}挂|" + PLATE_CORE + "{4,6}");
 	/**
 	 * 车辆识别代号（VIN）初筛正则：宽容 17 位字母数字，用于 OCR 噪声场景兜底命中候选串。
 	 * 含 I/O 时由 {@link #normalizeVinMatch} 做 I→1、O→0 归一化后用严格正则校验。
