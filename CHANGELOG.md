@@ -3,27 +3,20 @@
 ## 发行版本
 
 ### v1.2.7 - 未发布
-- feat(structured): 新增类型化日期 / 时间字段（`xxxValue`），老的字符串字段保持票面原格式 —— 身份证 / 驾驶证 / 行驶证 / 营业执照 / 户口本 / 发票 / 火车票 / 出租车票 / 银行卡 / 结婚证 的日期与时间字段一律「直出」：只去掉 OCR 随机空格，不补零、不改分隔符、不换格式；同名字段新增 `LocalDate` / `LocalTime` / `LocalDateTime` / `YearMonth` 形态（如 `birthDateValue`），供需要 ISO-8601 或做时间运算的场景直接取用。⚠️ 行为变更：`birthDate` / `validFrom` / `validTo` / `departureDate` 等字符串字段现在始终去掉 OCR 随机空格（`1996 年 1 月 11 日` → `1996年1月11日`），格式族不变；类型化字段解析不出时为 `null`（`长期`、户口本「由久居」等非日期形态不给假日期），银行卡有效期因只有月精度（`12/25`）而用 `YearMonth`。回归测试见 `DateRepairTest` 与各解析器测试。
-- fix(structured): 发票大写金额反推支持「亿」「万亿」量级 —— 原实现把含「亿」的金额整体放大一万倍（"壹亿圆整" 反推成 1000000000000.00），而反推值是要拿去覆盖 OCR 小写金额的 ⇒ 大额发票的「价税合计（小写）」会被错值覆盖；现按「万亿/亿/万/个」四段平铺结算，"陆亿伍仟万"、"壹万亿贰仟亿" 等写法均能正确反推。⚠️ 行为变更：含「亿」的发票金额反推结果与此前不同（此前为错值）。回归测试见 `UpperMoneyConverterTest`。
-- fix(structured): 繁体「萬」「億」的大写金额不再整条链路失效 —— 大写金额的提取正则少收这两个字，繁体写法根本进不了「价税合计（大写）」字段，转换器里的繁体分支形同虚设；现两个解析器的字符集与转换器的可解析字集对齐，"伍萬億圆整" 可正常提取并反推。回归测试见 `InvoiceParserTest`。
-- fix(structured): 大写金额反推在金额超出 long 范围时判为解析失败 —— 畸形输入（如连续多个「万」）会让金额溢出，回绕后是一个凭空捏造的巨额且不是空值，会被兜底逻辑当成有效值去覆盖 OCR 正确识别的小写金额；现溢出即放弃覆盖。回归测试见 `UpperMoneyConverterTest`。
-- fix(structured): 行驶证的新能源号牌不再少一位 —— 号牌正则原先只收 4~5 位数字字母，8 位新能源号牌（如 "粤BD00001"）过不了严格校验、退到子串搜索后仍被截掉末位，号牌号码恒少一位；现覆盖 6~8 位全部形态（大型新能源 6 位、普通小汽车 7 位、小型新能源 8 位，及 7~8 位挂车）。⚠️ 行为变更：新能源号牌字段值由 7 位变为完整 8 位。回归测试见 `VehicleLicenseParserTest`。
-- fix(structured): 结婚证在证件倾斜、性别值框与标签框左右交叠时不再丢失性别 —— 值框起点落在标签框内部时会被「必须位于标签右侧」的取值规则滤掉，而兜底只在标签缺失时才触发 ⇒ 双方性别恒为 null；现标签在位但取不到值时同样走本栏兜底。⚠️ 行为变更：这类版式的持证人 / 配偶性别由 null 变为有值。回归测试见 `MarriageCertificateParserTest`。
-- fix(structured): 公共取值层容忍值框相对标签框的微小纵向错位 —— `LabelMatcher` 原先要求值框与标签框几何上严格 y 重叠，倾斜证件中值框整体下沉 1~2px 即被滤掉 ⇒ 字段丢失；现给 y 判定加 2px 容差。⚠️ 行为变更：这类倾斜版面的字段由 null 变为有值；21 份真实 OCR 快照字段值零变化。回归测试见 `LabelMatcherTest`。
-- fix(structured): `rightOverlapTolerance` 参数不再是空转死参数 —— 该参数自初始版本起就被丢弃，按 javadoc 调容差不产生任何效果；现已接入取值判定，调大容差可容忍值框中心落在标签中心左侧。回归测试见 `LabelMatcherTest`。
-- fix(structured): 结婚证/驾驶证/身份证在标签与值合并成一框时不再丢字段 —— 结婚证姓名与身份证件号、驾驶证姓名与准驾车型、身份证有效期限（含「长期」）原先因取值入口不认合并框或正则覆盖不全而恒为 null；现统一走前缀剥值、放宽准驾车型正则到 4 字符（支持 A1A2）、正则兜底改子串语义。⚠️ 行为变更：这些版面的对应字段由 null 变为有值。回归测试见 `MarriageCertificateParserTest` / `DriverLicenseParserTest` / `IdCardParserTest`。
-- fix(core): ONNX Runtime 输出张量的零拷贝读取增加 buffer 偏移校验 —— 原先只检查 `hasArray()`，若 ORT 升级后返回带 `arrayOffset()` 的堆 buffer 视图，会静默读到错位数据（检测框/识别文本出错且不报错）；现偏移或非零 position 一律回退拷贝。回归测试见 `PPOcrV6EngineTensorAccessTest`。
-- fix(core): PDF 配置取值增加范围校验 —— `render-dpi` 限制在 72~600、`min-text-chars >= 1`、`min-readable-ratio` 限制在 (0, 1]，越界在配置装配与首次 PDF 解析时抛可读异常；此前 `render-dpi <= 0` 会被 PDFBox 夹成 1×1 像素静默产出空页、过大直接 OOM，两个文本层阈值同时改小会把无文本层的扫描页误判为「文本层可用」而跳过 OCR 返回空页，且文本层产出 0 字符时不再走文本层通道。⚠️ 行为变更：非法 PDF 配置不再被静默接受，容器启动或首次解析 PDF 时会失败。回归测试见 `PdfOcrConfigWiringTest` / `PdfTextLayerCoordinateTest`。
-- fix(core): PDF 文本层单页抽取异常不再中止整份文档 —— 单页内容流损坏时该页降级「渲染 + OCR」并记 WARN，其余页照常处理；渲染通道也失败时才让整份失败，异常信息带 1-based 页码与通道名（此前只有 PDFBox 原始消息、无页号）。回归测试见 `PdfTextLayerCoordinateTest`。
-- fix(starter): Solon 端 `mica.ai.ppocr.enabled=false` 时不再注册 `PPOCRProperties` 配置 Bean —— 此前只关闭了三个自动配置类，配置对象仍留在容器里，与 Spring 端及文档所述「关闭 Starter 不注册任何 Bean」相反。⚠️ 行为变更：Solon 应用在关闭 Starter 后按类型注入 `PPOCRProperties` 将导致注入失败（与 Spring 一致）。回归测试见 `PPOCRAutoConfigurationTest`。
-- fix(core): 加密 PDF 支持可选打开密码，并补充加载失败上下文 —— `PdfOcrConfig` 新增 `password`（两端 `mica.ai.ppocr.pdf.password` 可配），此前加密 PDF 一律失败且只抛 PDFBox 原始消息；现未提供或密码错误时异常统一带「PDF 解析失败（文档可能已加密，或文件已损坏）」并保留原始异常为 cause。⚠️ 行为变更：PDF 加载失败的异常消息格式变化。回归测试见 `PdfTextLayerCoordinateTest` / `PdfOcrConfigWiringTest`。
-- fix(core): 0 页 PDF 不再静默返回空列表 —— 显式抛可读异常（「PDF 文档没有任何页面」），调用方不再无法区分空文档与识别无字。回归测试见 `PdfTextLayerCoordinateTest`。
-- fix(core): `BufferedImageUtils.toBgrMat` 在 `mat.put` 异常路径释放 native Mat —— 当前调用路径不会触发，属防御性兜底，避免异常时 native 内存泄漏。
-- fix(starter): Spring 端 `PPOcrTemplate` 兼容被 AOP 代理的解析器 —— 构造期按运行时类建索引，解析器被 CGLIB 代理后 `get(声明类型)` 曾抛「未注册解析器」；现查表未命中时按声明类型可赋值回退匹配，与 Solon 端行为对齐。回归测试见 `StructuredParserAutoConfigurationTest`。
-- fix(starter): Solon 端必填路径校验与 Spring 对齐 —— `det-model-path` / `rec-model-path` / `rec-char-dict-path` 为纯空白时此前会被放行、一路走到引擎才报 `file not found`；现与 Spring 一样在启动期判为缺失并报「必须配置」。回归测试见 `PPOCRAutoConfigurationTest`。
-- perf(core): PDF 渲染通道改用 `ImageType.BGR` 直出 —— PDFBox 直接产出 `TYPE_3BYTE_BGR` 位图，`toBgrMat` 走零拷贝分支，省掉每页一份全尺寸 `BufferedImage` 重绘（A4 @200 DPI 约 11.6 MB/页）；渲染像素通道顺序与识别结果不变，回归测试见 `PdfTextLayerCoordinateTest`。
+- feat(structured): 新增结婚证结构化解析器及自动注册 —— 解析持证人姓名、双方姓名 / 性别 / 出生日期 / 身份证件号、结婚证字号、登记日期与备注，字段定位框回填 `fieldBoxes`；两端自动注册并提供 `marriageCertificate()` 入口。gitee !7 感谢 @@hu-qingchun 贡献
+- feat(structured): 新增类型化日期 / 时间字段（`xxxValue`）—— 11 类单据的日期时间字段新增 `LocalDate` / `LocalTime` / `LocalDateTime` / `YearMonth` 形态，老的字符串字段保持票面原格式。⚠️ 行为变更：字符串日期字段恒去掉 OCR 随机空格；类型化字段解析不出时为 `null`。回归测试见 `DateRepairTest`。感谢 @@zhanghaiyang 反馈和贡献
+- fix(structured): 发票大写金额反推恢复正确 —— 支持「亿」量级与繁体写法，溢出判失败，不再用错值覆盖「价税合计（小写）」。⚠️ 行为变更：含「亿」的发票反推值与此前不同（此前为错值）。回归测试见 `UpperMoneyConverterTest`。感谢 @@hu-qingchun 贡献
+- fix(structured): 行驶证新能源号牌不再少一位 —— 号牌正则放宽到 6~8 位。⚠️ 行为变更：新能源号牌字段值由 7 位变为完整 8 位。回归测试见 `VehicleLicenseParserTest`。
+- fix(structured): 取值层容忍倾斜与「标签值合并框」版式 —— y 判定加容差、合并框走前缀剥值，字段不再恒为 null。⚠️ 行为变更：结婚证 / 驾驶证 / 身份证的对应字段由 null 变为有值。回归测试见 `LabelMatcherTest` 等。
+- fix(core): ONNX Runtime 零拷贝读取增加 buffer 偏移校验 —— 偏移或非零 position 一律回退拷贝，避免静默读错数据。回归测试见 `PPOcrV6EngineTensorAccessTest`。
+- fix(core): PDF 配置增加范围校验与 0 字符兜底 —— `render-dpi` 限 72~600、两个文本层阈值限合法区间，越界即报错；文本层 0 字符回落 OCR。⚠️ 行为变更：非法 PDF 配置不再被静默接受。回归测试见 `PdfOcrConfigWiringTest`。
+- fix(core): PDF 单页异常不再中止整份文档 —— 该页降级「渲染 + OCR」，整份失败时异常带页码与通道名。回归测试见 `PdfTextLayerCoordinateTest`。
+- fix(core): 加密 PDF 支持可选打开密码 —— 新增 `pdf.password` 配置，加载失败带「可能已加密 / 文件已损坏」上下文；0 页 PDF 显式报错。⚠️ 行为变更：PDF 加载失败的异常消息格式变化。回归测试见 `PdfTextLayerCoordinateTest`。
+- fix(core): `toBgrMat` 异常路径释放 native Mat —— 防御性兜底，避免 native 内存泄漏。
+- fix(starter): 两端启动与取值行为对齐 —— Solon 关闭 Starter 时不再注册配置 Bean、必填路径纯空白即判缺失；Spring 端兼容被 AOP 代理的解析器。⚠️ 行为变更：Solon 关闭 Starter 后注入 `PPOCRProperties` 将失败（与 Spring 一致）。回归测试见 `PPOCRAutoConfigurationTest`。
+- perf(core): PDF 渲染通道改用 `ImageType.BGR` 直出 —— 省掉每页一份全尺寸位图重绘（A4 @200 DPI 约 11.6 MB/页），识别结果不变。回归测试见 `PdfTextLayerCoordinateTest`。
 - refactor(starter): 清理 Solon 端 `PPOcrTemplate.get` 的重复查表死代码。
-- docs(starter): 明确 customizer 排序语义仅 Spring 端支持（Solon 端不保证顺序）；修正两端 README 必填校验报错文案的字段名为 `mica.ai.ppocr.det-model-path`。
+- docs(starter): 明确 customizer 排序语义仅 Spring 端支持；修正两端 README 报错文案的字段名。
 
 ### v1.2.6 - 2026-11-13
 - feat(structured): 身份证 / 驾驶证 / 银行卡补上 `fieldBoxes` 回填 —— 10 个内置解析器现已全部支持 `fieldBoxes`，字段可视化与高亮定位不必再自己按文本二次匹配。⚠️ 行为变更：这 3 个解析器的 `fieldBoxes` 由空 map 变为有内容。
