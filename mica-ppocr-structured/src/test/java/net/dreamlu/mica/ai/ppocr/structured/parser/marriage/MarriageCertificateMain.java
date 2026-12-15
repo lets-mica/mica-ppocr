@@ -26,7 +26,7 @@ import net.dreamlu.mica.ai.ppocr.structured.parser.core.BaseTest;
  */
 public class MarriageCertificateMain extends BaseTest<MarriageCertificateParser, MarriageCertificateResult> {
 
-	private static final String IMAGE_PATH = "mica-ppocr/test_images/marriage/marriage1.png";
+	private static final String IMAGE_PATH = "mica-ppocr/test_images/marriage/marriage-synthetic.png";
 	private static final String VIS_PATH = "mica-ppocr/test_images/marriage/vis.png";
 
 	public static void main(String[] args) {

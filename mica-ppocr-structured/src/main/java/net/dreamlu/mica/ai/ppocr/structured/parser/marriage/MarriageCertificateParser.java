@@ -167,7 +167,10 @@ public class MarriageCertificateParser extends BaseStructuredParser<MarriageCert
 		}
 		PPOcrV6Result label = labels.get(0);
 		String merged = mergedValue(label, "备注");
-		if (merged != null) {
+		// 合并框可能把紧邻的印章碎片（如“备注省民”“备注（盖章）”）一起识别进来。
+		// 独立标签路径下面有同排/邻近/印章排除，合并框路径必须做同样的垃圾值校验，
+		// 否则 remark 会被填成印章残片并回填 fieldBoxes / 置信度。
+		if (merged != null && isPlausibleRemark(merged)) {
 			return LabelMatcher.toParsedField(LabeledMatch.of(merged, label),
 				FieldSource.LABEL, compact(merged));
 		}
@@ -600,6 +603,23 @@ public class MarriageCertificateParser extends BaseStructuredParser<MarriageCert
 			}
 		}
 		return false;
+	}
+
+	/**
+	 * 备注合并框剥出的候选值是否可信：排除印章碎字、其它已知标签与纯标点。
+	 * 仅有中文/字母/数字且不含印章关键词时才当作备注值。
+	 */
+	private static boolean isPlausibleRemark(String merged) {
+		String value = compact(merged);
+		if (value == null || value.isEmpty() || isKnownLabel(value)) {
+			return false;
+		}
+		// 印章常见 OCR 碎片：省/市/民/政/厅/局/章/专用等单独或短组合出现
+		if (value.matches("[省市民族政厅局章专用印登机]+")) {
+			return false;
+		}
+		// 至少要有一个中文/字母/数字实义字符
+		return value.matches(".*[\\u4e00-\\u9fa5A-Za-z0-9].*");
 	}
 
 	private static void applyPerson(MarriageCertificateResult r, String prefix, ParsedPerson parsed) {

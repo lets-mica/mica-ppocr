@@ -198,7 +198,7 @@ mica:
 | 模块 | 文档 | 内容 |
 |------|------|------|
 | `mica-ppocr-core` | [README](mica-ppocr-core/README.md) | 引擎 API 清单、`PPOcrV6Config` 完整参数表、PDF 双通道、方向分类、生命周期与并发 |
-| `mica-ppocr-structured` | [README](mica-ppocr-structured/README.md) | 10 类解析器与字段清单、结果结构与字段置信度、自定义解析器、声明式 schema、本地调试 |
+| `mica-ppocr-structured` | [README](mica-ppocr-structured/README.md) | 11 类解析器与字段清单、结果结构与字段置信度、自定义解析器、声明式 schema、本地调试 |
 | `mica-ppocr-spring-boot-starter` | [README](mica-ppocr-spring-boot-starter/README.md) | **全量 yml 配置项**、`PPOcrTemplate` API、配置覆盖、可视化 |
 | `mica-ppocr-solon-plugin` | [README](mica-ppocr-solon-plugin/README.md) | Solon 接入方式、yml 配置、`PPOcrTemplate` API、与 Starter 的差异 |
 

@@ -88,7 +88,7 @@ mica-ppocr/                     ← parent pom (packaging=pom)
 │       │   ├── LabelAliases.java           ← 标签别名表（规范标签 → OCR 认错的写法）
 │       │   ├── DateRepair.java             ← 日期修复（分隔符被认错时还原 yyyy-MM-dd）
 │       │   └── MoneyUtil.java              ← 金额货币符号归一化（全角￥ / OCR误识? → 半角¥）
-│       ├── generic/                       ← 通用解析器（声明式 schema 入口，与存量 10 个强类型 parser 并行）
+│       ├── generic/                       ← 通用解析器（声明式 schema 入口，与存量 11 个强类型 parser 并行）
 │       │   ├── OcrFieldSchema.java         ← 声明式 schema（字段名 / 标签 / 正则 / 规则 / 归一化）
 │       │   ├── OcrStructuredParser.java    ← 通用解析器（extends BaseStructuredParser）
 │       │   ├── OcrStructuredResult.java    ← 通用结果（extends BaseStructuredResult）
@@ -100,7 +100,8 @@ mica-ppocr/                     ← parent pom (packaging=pom)
 │       ├── bankcard/    ← 银行卡          ├── driver/      ← 机动车驾驶证
 │       ├── business/    ← 营业执照        ├── invoice/     ← 发票（Invoice 分发 + Electronic / Vat）
 │       ├── train/       ← 火车票          ├── taxi/        ← 出租车票
-│       └── household/   ← 户口本          └── pdd/         ← 拼多多福袋
+│       ├── household/   ← 户口本          ├── pdd/         ← 拼多多福袋
+│       └── marriage/    ← 结婚证（持证人 + 双方姓名/性别/出生日期/证件号）
 ├── mica-ppocr-solon-plugin/    ← Solon 自动配置
 │   └── src/main/java/net/dreamlu/mica/ai/ppocr/solon/
 │       ├── integration/PpocrPlugin.java   ← 插件入口（显式 beanMake 各自动配置类）
@@ -116,8 +117,8 @@ mica-ppocr/                     ← parent pom (packaging=pom)
         ├── PPOCRProperties.java
         ├── PPOCRPropertiesCustomizer.java
         ├── PdfAutoConfiguration.java      ← 把 mica.ai.ppocr.pdf.* 绑定为 PdfOcrConfig
-        ├── StructuredParserAutoConfiguration.java  ← 注册 10 个内置解析器 + PPOcrTemplate
-        └── PPOcrTemplate.java             ← 解析器模板（10 个 getter + generic(schema) + run 重载）
+        ├── StructuredParserAutoConfiguration.java  ← 注册 11 个内置解析器 + PPOcrTemplate
+        └── PPOcrTemplate.java             ← 解析器模板（11 个 getter + generic(schema) + run 重载）
 ```
 
 ## Commands
@@ -640,7 +641,7 @@ The pipeline flows: **detect → sort boxes → crop → recognize**.
   （`String` / `File` / `Path` / `byte[]` / `InputStream` × 带/不带 `DbDetParams`），内部完成 OCR 推理后再调 `parseResults`。
 
 - **`BaseStructuredResult`** — 结果基类，统一持有 `rawResults`（完整 OCR 原始框）与 `fieldBoxes`（字段 → 坐标列表）。
-  ✅ **10 个内置解析器现已全部回填 `fieldBoxes`**（2026-11-13 起 `idcard` / `driver` / `bankcard` 也补齐）。
+  ✅ **11 个内置解析器现已全部回填 `fieldBoxes`**（2026-11-13 起 `idcard` / `driver` / `bankcard` 也补齐；结婚证 1.2.7 起加入）。
   机制：`ParsedField` 现在**携带框坐标**（`LabelMatcher.toParsedField` 从 `LabeledMatch` 的 `matches()` 带出），
   解析器用 `LabelMatcher.applyFieldBox(result, fieldName, parsedField)` 登记 —— 无需二次调用标签定位。
   ⚠️ **只在真正赋值后才登记**：标签在但值没识别出来、或字段名拼错（结果类新增字段后忘了加 `switch` 分支）
@@ -723,12 +724,12 @@ The pipeline flows: **detect → sort boxes → crop → recognize**.
   `NOT_FOUND`（压根没这个标签，如身份证反面的"姓名"，属正常）。
   ⚠️ `LabeledMatch` 的 2 参构造器保留，源码兼容；新增 3 参构造器带状态。
 
-- **10 个内置解析器**（容器注册的 bean）：`bankcard` / `business` / `driver` / `household` / `idcard` /
-  `invoice` / `pdd` / `taxi` / `train` / `vehicle`。
+- **11 个内置解析器**（容器注册的 bean）：`bankcard` / `business` / `driver` / `household` / `idcard` /
+  `invoice` / `marriage` / `pdd` / `taxi` / `train` / `vehicle`。
   其中 `InvoiceParser` 是**发票分发器**（按版式分派到 `ElectronicInvoiceParser` / `VatInvoiceParser`，
   二者**不继承** `BaseStructuredParser`，只提供 `parseResults(...)` 静态入口）；
-  其余 9 个直接继承 `BaseStructuredParser<R>`。
-  Spring Boot / Solon 通过 `PPOcrTemplate.xxx()` getter（10 个）获取已绑定 engine 的解析器实例。
+  其余 10 个直接继承 `BaseStructuredParser<R>`。
+  Spring Boot / Solon 通过 `PPOcrTemplate.xxx()` getter（11 个）获取已绑定 engine 的解析器实例。
   调用方也可直接 `new XxxParser(engine).parse(bytes)` 一站式调用。
 
 - **解析日志的级别约定**（2026-11-13 起统一）—— 解析器日志分两档，**不要混用**：
@@ -764,7 +765,7 @@ The pipeline flows: **detect → sort boxes → crop → recognize**.
   - 「中心或起点」是原「只看中心」的**超集** ⇒ 原先能匹配的框一个都不会丢。
   回归护栏：`InvoiceParserTest#parse_tableValueRightAlignedToHeader_keepsAmount`。
 
-- **通用解析器**（`generic/`，v1.2.5 起）— **声明式 schema 入口**，与上面 10 个强类型 parser
+- **通用解析器**（`generic/`，v1.2.5 起）— **声明式 schema 入口**，与上面 11 个强类型 parser
   **并行存在**（不替换、不迁移存量 API）。新增单据类型写一份 `OcrFieldSchema` 即可抽取字段，
   无需再实现一个解析器类。
 
@@ -793,7 +794,7 @@ The pipeline flows: **detect → sort boxes → crop → recognize**.
     垂直重叠率 ≥ 0.3、水平间距 ≤ 标签高度 × 8、**值归属最近的标签**。
     第三条是关键：驾照版面里「性别」的真值「女」未被检出时，若不做归属判定就会越过
     「国籍」标签抓到「Nationaliy中国」，静默产出错误字段 —— 宁可判定为缺失，也不能给错值。
-    ⚠️ **存量 `LabelMatcher` 一行未动**（它是 10 个强类型 parser 的公共骨架，改默认行为会动到
+    ⚠️ **通用解析器不碰 `LabelMatcher`**（它是 11 个强类型 parser 的公共骨架，改默认行为会动到
     既有的回填与修正逻辑）；两层判定并存是有意的隔离，不是重复实现。
   - **复核触发**：schema 里声明的字段即"这张单据应该有该字段"，缺失时（除非标了 `optional()`）
     触发人工复核 —— 这是阶段二「缺失字段由解析器按版面预期显式标记」原则的通用化。
@@ -826,7 +827,7 @@ The pipeline flows: **detect → sort boxes → crop → recognize**.
   代理时运行时类是 `Xxx$$SpringCGLIB$$0`，`get(声明类型)` 未命中会按**声明类型可赋值**回退匹配
   （代理类是目标类的子类）。回归测试见 `StructuredParserAutoConfigurationTest#templateFindsParserProxyByDeclaredType`。
 
-- **`StructuredParserAutoConfiguration`** — 注册 10 个内置解析器与 `PPOcrTemplate`：
+- **`StructuredParserAutoConfiguration`** — 注册 11 个内置解析器与 `PPOcrTemplate`：
 
   - 每个解析器通过 `new XxxParser(PPOcrV6Engine)` 绑定 engine；
 

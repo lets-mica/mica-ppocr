@@ -2,7 +2,7 @@
 
 在 [`mica-ppocr-core`](../mica-ppocr-core/README.md) 的 OCR 文本框之上，把散落的文字**组织成业务字段**。
 
-提供 10 类证件 / 票据的结构化解析器，以及一套声明式 schema 入口（新增单据类型写一份 schema 即可抽字段）。
+提供 11 类证件 / 票据的结构化解析器，以及一套声明式 schema 入口（新增单据类型写一份 schema 即可抽字段）。
 
 ## 1. 引入依赖
 
@@ -29,6 +29,7 @@
 | 火车票 | `TrainTicketParser` | `TrainTicketResult` | `departure` / `arrival` / `trainNumber` / `departureDate` / `departureTime` / `seatNumber` / `seatClass` / `passengerName` / `idNumber` / `amount` 等 |
 | 出租车票 | `TaxiReceiptParser` | `TaxiReceiptResult` | `invoiceCode` / `invoiceNo` / `plateNumber` / `date` / `boardingTime` / `alightingTime` / `mileage` / `amount` / `fuelSurcharge` / `totalAmount` / `city` 等 |
 | 户口本（常住人口登记卡） | `HouseholdRegisterParser` | `HouseholdRegisterResult` | `householdNo` / `name` / `relationship` / `gender` / `birthPlace` / `ethnicity` / `nativePlace` 等 |
+| 结婚证 | `MarriageCertificateParser` | `MarriageCertificateResult` | `holderName` / `registrationDate` / `certificateNo` / `remark` / `holder` / `spouse`（双方姓名 / 性别 / 国籍 / 出生日期 / 身份证件号） |
 | 拼多多福袋（8 位邀请码 + 类型） | `PddLuckyBagParser` | `PddLuckyBagResult` | `luckyBagCode` / `type` |
 
 > 发票有两个子解析器：`VatInvoiceParser`（老版增值税发票）与 `ElectronicInvoiceParser`（新版电子发票）。

@@ -96,7 +96,8 @@ class PPOCRAutoConfigurationTest {
 	@Test
 	void shouldRejectBlankRequiredPathAsMissing() throws Throwable {
 		SimpleSolonApp app = new SimpleSolonApp(PPOCRAutoConfigurationTest.class);
-		app.cfg().put("mica.ai.ppocr.det-model-path", "   ");
+		// 全角空格 U+3000：String.trim() 无法去除（只去 <= U+0020），必须靠 Character.isWhitespace 才能判缺失
+		app.cfg().put("mica.ai.ppocr.det-model-path", "　　");
 		app.cfg().put("mica.ai.ppocr.rec-model-path", "/models/rec.onnx");
 		app.cfg().put("mica.ai.ppocr.rec-char-dict-path", "/models/dict.txt");
 

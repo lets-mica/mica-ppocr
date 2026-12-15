@@ -32,19 +32,31 @@ import java.util.List;
  * <p>启用条件：mica.ai.ppocr.enabled=true（默认）。
  * 启用后必填项（det-model-path / rec-model-path / rec-char-dict-path）缺失将启动失败。
  *
- * <p>在装配 {@link PPOcrV6Config} 之前会按 Spring 顺序应用所有 {@link PPOCRPropertiesCustomizer}，
+ * <p>在装配 {@link PPOcrV6Config} 之前会按容器注入顺序应用所有 {@link PPOCRPropertiesCustomizer}，
  * 供业务方在 yml 之外做旁路覆盖（环境变量 / 配置中心 / 路径解析等）。
+ * 注意：Solon 端<b>不保证自定义排序</b>（无 {@code @Order} 语义），需排序请用 Spring Boot 端。
  */
 @Configuration
 @Condition(onClass = PPOcrV6Engine.class, onExpression = "${mica.ai.ppocr.enabled:true} == true")
 public class PPOCRAutoConfiguration {
 
 	private static void requireNonBlank(String value, String name) {
-		// 与 Spring 端 StringUtils.hasText 对齐：null / "" / 纯空白都判缺失
-		if (value == null || value.trim().isEmpty()) {
+		// 与 Spring 端 StringUtils.hasText 对齐：null / "" / 纯空白都判缺失。
+		// 不能用 String.trim()：它只去 <= U+0020 的字符，全角空格 U+3000 等会漏判。
+		if (value == null || isBlank(value)) {
 			throw new IllegalArgumentException(
 				"mica-ppocr 启用失败：[" + name + "] 必须配置（可在 app.yml 中设置 mica.ai.ppocr.enabled=false 关闭该 Starter）");
 		}
+	}
+
+	/** 等价于 Spring {@code StringUtils.hasText} 的否定（Java 8，Character.isWhitespace 覆盖全角空格等）。 */
+	private static boolean isBlank(String value) {
+		for (int i = 0; i < value.length(); i++) {
+			if (!Character.isWhitespace(value.charAt(i))) {
+				return false;
+			}
+		}
+		return true;
 	}
 
 	/**
@@ -72,7 +84,7 @@ public class PPOCRAutoConfiguration {
 		PdfOcrConfig effectivePdf = pdfOcrConfig != null ? pdfOcrConfig : properties.getPdfOcrConfig();
 		PPOcrV6Config.PPOcrV6ConfigBuilder builder = PPOcrV6Config.from(properties).toBuilder()
 			.pdfOcrConfig(effectivePdf);
-		// 容器顺序应用 customizer（依赖 @Order / Ordered 即可控）
+		// 按容器注入顺序应用（Solon 端无 @Order 排序语义）
 		customizers.forEach(customizer -> customizer.customize(builder));
 		return builder.build();
 	}

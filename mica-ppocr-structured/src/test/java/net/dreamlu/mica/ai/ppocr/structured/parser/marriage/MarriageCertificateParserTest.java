@@ -201,6 +201,28 @@ class MarriageCertificateParserTest extends ParserTestSupport {
 	}
 
 	@Test
+	void parse_mergedRemarkWithSealFragmentIsRejected() {
+		// 合并框把印章碎字一起识别进来时，不能把碎片当作备注值（也不回填 fieldBoxes）。
+		List<PPOcrV6Result> results = CollUtil.listOf(
+			box("持证人测试持证人", 50, 100, 230, 125),
+			box("登记日期：2009年2月18日", 50, 150, 340, 175),
+			box("结婚证字号：测试结字010901616", 50, 200, 400, 225),
+			box("备注省民", 50, 250, 200, 275),
+			box("姓名测试甲", 50, 300, 180, 325),
+			box("国籍中华人民共和国", 50, 340, 300, 365),
+			box("出生日期1988年1月28日", 300, 340, 580, 365),
+			box("身份证件号110101198801280027", 50, 380, 450, 405),
+			box("姓名测试乙", 50, 500, 180, 525),
+			box("性别男", 300, 500, 380, 525),
+			box("出生日期1982年7月17日", 300, 540, 580, 565),
+			box("身份证件号110101198207170036", 50, 580, 450, 605)
+		);
+		MarriageCertificateResult r = parse(new MarriageCertificateParser(null), results);
+		assertNull(r.getRemark());
+		assertFalse(r.getFieldBoxes().containsKey("remark"));
+	}
+
+	@Test
 	void parse_nameAndIdNumberWhenValueBoxOverlapsLabel() {
 		// 合成数据 + 倾斜版面坐标：姓名/证件号值框起点落进标签框内部（交叠 > 10px）。
 		// 修正前：10px 规则把值框整条滤掉且无兜底 ⇒ 姓名/证件号恒 null。

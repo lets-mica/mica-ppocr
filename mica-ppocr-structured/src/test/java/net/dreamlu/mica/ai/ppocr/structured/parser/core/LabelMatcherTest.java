@@ -61,6 +61,28 @@ class LabelMatcherTest {
 	}
 
 	@Test
+	void matchValueWithBox_defaultToleranceAccepts4pxLeftShift() {
+		// 默认横向容差 5：值框中心左偏 4px（旧版写死 2px 会被拒）应能命中。
+		// 这是倾斜/合并框修复的正向意图，锁住默认值不被改回 2。
+		List<PPOcrV6Result> results = CollUtil.listOf(
+			box("姓名", 100, 100, 160, 140),   // 中心 x=130
+			box("张三", 116, 100, 136, 140)    // 中心 x=126，左偏 4px（< 5，旧版写死 2 会被拒）
+		);
+		assertEquals("张三", LabelMatcher.matchValueWithBox(results, "姓名").value());
+	}
+
+	@Test
+	void matchValue_rejects3pxVerticalShift() {
+		// 反向安全边界：y 容差仍严格是 2px。值框下沉 3px（超出容差）不得被误纳为同行值，
+		// 防止倾斜版面里把相邻行的框取成当前字段的值。
+		List<PPOcrV6Result> results = CollUtil.listOf(
+			box("姓名", 100, 100, 160, 140),
+			box("张三", 200, 143, 260, 183)   // y0=143，比标签 y1=140 下沉 3px
+		);
+		assertNull(LabelMatcher.matchValue(results, "姓名"));
+	}
+
+	@Test
 	void matchValue_findsRightOfLabel() {
 		// 标签在左、值在右、同 y 范围
 		List<PPOcrV6Result> results = CollUtil.listOf(
