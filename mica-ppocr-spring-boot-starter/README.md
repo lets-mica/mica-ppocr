@@ -1,7 +1,7 @@
 # mica-ppocr-spring-boot-starter
 
 mica-ppocr 的 **Spring Boot 自动装配**模块。引入依赖 + 配置模型路径即可用，
-自动注册 `PPOcrV6Engine`、10 个结构化解析器与 `PPOcrTemplate`。
+自动注册 `PPOcrV6Engine`、11 个结构化解析器与 `PPOcrTemplate`。
 
 > 自动传递 `mica-ppocr-core` + `mica-ppocr-structured`，**无需重复引入**。
 
@@ -26,7 +26,7 @@ Spring Boot 2.5~2.7（`META-INF/spring.factories`）与 2.7+ / 3.x
 |--------|----------|
 | `PPOCRAutoConfiguration` | `PPOcrV6Config` + `PPOcrV6Engine` |
 | `PdfAutoConfiguration` | `PdfOcrConfig`（PDF 双通道配置） |
-| `StructuredParserAutoConfiguration` | 10 个解析器 + `PPOcrTemplate` |
+| `StructuredParserAutoConfiguration` | 11 个解析器 + `PPOcrTemplate` |
 
 ## 2. 完整 yml 配置
 
@@ -119,7 +119,7 @@ mica-ppocr 启用失败：[mica.ai.ppocr.det-model-path] 必须配置（可在 a
 ### 2.3 总开关 `enabled=false` 的行为
 
 设为 `false` 时，`PPOCRAutoConfiguration` / `PdfAutoConfiguration` / `StructuredParserAutoConfiguration`
-**三个配置类整体不生效**，容器里不会注册任何 PP-OCR 功能 Bean（引擎 / 10 个解析器 / `PPOcrTemplate` / 配置对象），
+**三个配置类整体不生效**，容器里不会注册任何 PP-OCR 功能 Bean（引擎 / 11 个解析器 / `PPOcrTemplate` / 配置对象），
 应用照常启动 —— 可用于「同一套代码在部分环境不启用 OCR」的场景。
 
 > ⚠️ **OpenCV 原生库由 `PPOcrV6Engine` 构造期加载**，开关关闭时引擎 Bean 缺席 ⇒ **OpenCV 也不会加载**。
@@ -152,8 +152,8 @@ mica-ppocr 启用失败：[mica.ai.ppocr.det-model-path] 必须配置（可在 a
 
 直接注入 [`PPOcrTemplate`](../mica-ppocr-spring-boot-starter/src/main/java/net/dreamlu/mica/ai/ppocr/autoconfigure/PPOcrTemplate.java) 即可使用。
 
-`StructuredParserAutoConfiguration` 会先注册 10 个内置解析器与 `PPOcrV6Engine`，
-再把 10 个解析器注入 `PPOcrTemplate`（仅当 `PPOcrV6Engine` 存在时才创建模板，避免未配置模型时启动失败）。
+`StructuredParserAutoConfiguration` 会先注册 11 个内置解析器与 `PPOcrV6Engine`，
+再把 11 个解析器注入 `PPOcrTemplate`（仅当 `PPOcrV6Engine` 存在时才创建模板，避免未配置模型时启动失败）。
 
 ### 3.1 纯 OCR：`run(...)` × 5 种入参
 
@@ -176,7 +176,7 @@ List<PPOcrV6Result> results = ppocr.run(file.getBytes());
 
 ### 3.2 结构化解析：`xxxXxx().parse(...)` 链式调用
 
-模板暴露 10 个 getter，每个返回**自动配置注入的解析器单例**（已绑定 engine）。
+模板暴露 11 个 getter，每个返回**自动配置注入的解析器单例**（已绑定 engine）。
 结构化解析统一走解析器自身的 `parse(...)`（同样 5 种入参 × 带/不带 `DbDetParams`）：
 
 | getter | 解析器 | 结果类型 |
@@ -190,6 +190,7 @@ List<PPOcrV6Result> results = ppocr.run(file.getBytes());
 | `trainTicket()` | `TrainTicketParser` | `TrainTicketResult` |
 | `taxiReceipt()` | `TaxiReceiptParser` | `TaxiReceiptResult` |
 | `householdRegister()` | `HouseholdRegisterParser` | `HouseholdRegisterResult` |
+| `marriageCertificate()` | `MarriageCertificateParser` | `MarriageCertificateResult` |
 | `pddLuckyBag()` | `PddLuckyBagParser` | `PddLuckyBagResult` |
 
 ```java
@@ -213,11 +214,10 @@ OcrFieldSchema schema = OcrFieldSchema.builder("收据")
 OcrStructuredResult result = ppocr.generic(schema).parse(bytes);
 ```
 
-> ⚠️ `get(Class)` 按 `parser.getClass()` 建索引。解析器若被 Spring AOP 代理（CGLIB/JDK），
-> 运行时类会变成 `Xxx$$SpringCGLIB$$0`，此时 `get(Xxx.class)` 会抛「未注册解析器」——
-> 需要按声明类型查找，或改用类型专用的 getter。
+> ℹ️ `get(Class)` 先按 `parser.getClass()` 查索引，未命中时按「声明类型可赋值」回退匹配 ——
+> 解析器被 Spring AOP 代理（运行时类为 `Xxx$$SpringCGLIB$$0`）时，`get(Xxx.class)` 仍能取到代理实例。
 
-> 这 10 个解析器都是 Bean，可在自己的 `@Configuration` 里覆盖同名 Bean
+> 这 11 个解析器都是 Bean，可在自己的 `@Configuration` 里覆盖同名 Bean
 > （`@ConditionalOnMissingBean` 会让自定义生效），`PPOcrTemplate` 会自动注入你提供的实例。
 
 ## 4. 典型用法

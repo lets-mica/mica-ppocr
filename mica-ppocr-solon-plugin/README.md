@@ -1,7 +1,7 @@
 # mica-ppocr-solon-plugin
 
 mica-ppocr 的 **Solon 插件**模块。引入依赖 + 配置模型路径即可用，
-自动注册 `PPOcrV6Engine`、10 个结构化解析器与 `PPOcrTemplate`。
+自动注册 `PPOcrV6Engine`、11 个结构化解析器与 `PPOcrTemplate`。
 
 > 自动传递 `mica-ppocr-core` + `mica-ppocr-structured`，**无需重复引入**。
 
@@ -25,7 +25,7 @@ mica-ppocr 的 **Solon 插件**模块。引入依赖 + 配置模型路径即可�
 |--------|----------|
 | `PPOCRAutoConfiguration` | `PPOcrV6Config` + `PPOcrV6Engine` |
 | `PdfAutoConfiguration` | `PdfOcrConfig`（PDF 双通道配置） |
-| `StructuredParserAutoConfiguration` | 10 个解析器 + `PPOcrTemplate` |
+| `StructuredParserAutoConfiguration` | 11 个解析器 + `PPOcrTemplate` |
 
 ## 2. 完整 yml 配置
 
@@ -127,6 +127,7 @@ List<PPOcrV6Result> results = ppocr.run(file.getBytes());
 | `trainTicket()` | `TrainTicketParser` | `TrainTicketResult` |
 | `taxiReceipt()` | `TaxiReceiptParser` | `TaxiReceiptResult` |
 | `householdRegister()` | `HouseholdRegisterParser` | `HouseholdRegisterResult` |
+| `marriageCertificate()` | `MarriageCertificateParser` | `MarriageCertificateResult` |
 | `pddLuckyBag()` | `PddLuckyBagParser` | `PddLuckyBagResult` |
 
 ```java
@@ -239,7 +240,7 @@ public class MyPdfConfig {
 | 接入方式 | 依赖 + yml，插件自动加载 | 依赖 + yml，自动装配 |
 | 配置文件 | `app.yml` | `application.yml` |
 | 注入注解 | `@Inject` | `@Autowired` |
-| 解析器查找 | `get(Class)` 懒加载（`AppContext#getBean`） | 构造期由 `ApplicationContext` 收集并建索引 |
+| 解析器查找 | `get(Class)` 懒加载（`AppContext#getBean`） | 构造期由 `ApplicationContext` 收集并建索引（代理解析器按声明类型可赋值回退匹配） |
 | customizer 排序 | ❌ 无 `@Order`，顺序不保证 | ✅ 支持 `@Order` |
 | 自定义 Bean 覆盖 | `@Configuration` + `@Bean` | `@Configuration` + `@Bean` |
 
