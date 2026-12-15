@@ -64,6 +64,19 @@ public final class DocOrientationPreprocessor {
 	 */
 	private static final float[] STD = {0.229f, 0.224f, 0.225f};
 	private static final float SCALE = 1.0f / 255.0f;
+	/**
+	 * 归一化查找表：R / G / B 字节各 256 项（与 det / rec 同款写法，通道映射相反）。
+	 *
+	 * <p>输入是 BGR 字节，但 mean/std 按 RGB 顺序应用（官方 PP-LCNet 做法）：
+	 * R 字节 → MEAN[0]，G → MEAN[1]，B → MEAN[2] —— 与 det 的 B→MEAN[0] 正好相反，
+	 * 故不能复用 det 的 LUT。
+	 *
+	 * <p>⚠️ 查表项必须与内联表达式逐位等价：运算顺序固定为
+	 * {@code (v * SCALE - mean) / std}，换成乘以倒数会让末位漂移，破坏 bit-exact。
+	 */
+	private static final float[] LUT_R = buildNormalizeLut(0);
+	private static final float[] LUT_G = buildNormalizeLut(1);
+	private static final float[] LUT_B = buildNormalizeLut(2);
 
 	private final int cropSize;
 	private final int resizeShort;
@@ -198,6 +211,22 @@ public final class DocOrientationPreprocessor {
 	}
 
 	/**
+	 * 按通道构建 256 项归一化查表，运算顺序与生产代码内联表达式一致，保证逐位等价。
+	 *
+	 * @param rgbChannel 通道下标：0=R、1=G、2=B（与 MEAN/STD 的 RGB 顺序一致）
+	 * @return 长度 256 的查表
+	 */
+	private static float[] buildNormalizeLut(int rgbChannel) {
+		float mean = MEAN[rgbChannel];
+		float std = STD[rgbChannel];
+		float[] lut = new float[256];
+		for (int v = 0; v < 256; v++) {
+			lut[v] = (v * SCALE - mean) / std;
+		}
+		return lut;
+	}
+
+	/**
 	 * 归一化 + HWC → CHW：输出 flat float[]，顺序为 C·H·W（C=3 通道）。
 	 *
 	 * <p>内存策略：直接逐行读 uint8 并写出 CHW，不 materialize 中间 HWC 数组，
@@ -224,15 +253,12 @@ public final class DocOrientationPreprocessor {
 				for (int col = 0; col < w; col++) {
 					int i = rowBase + col;
 					int b = col * c;
-					float bgr0 = rowBuf[b] & 0xFF;      // B
-					float bgr1 = rowBuf[b + 1] & 0xFF;  // G
-					float bgr2 = rowBuf[b + 2] & 0xFF;  // R
 					// 注意：BGR → 通道排列为 B/G/R，但 mean/std 仍按 R/G/B 顺序应用
 					// 这是 PaddleX 官方预处理脚本的标准做法（保持 bit-exact 兼容）
 					// 详见：https://github.com/PaddlePaddle/PaddleX/issues/4966
-					chw[i] = (bgr2 * SCALE - MEAN[0]) / STD[0];  // R
-					chw[hw + i] = (bgr1 * SCALE - MEAN[1]) / STD[1];  // G
-					chw[hw * 2 + i] = (bgr0 * SCALE - MEAN[2]) / STD[2];  // B
+					chw[i] = LUT_R[rowBuf[b + 2] & 0xFF];       // R
+					chw[hw + i] = LUT_G[rowBuf[b + 1] & 0xFF];  // G
+					chw[hw * 2 + i] = LUT_B[rowBuf[b] & 0xFF];  // B
 				}
 			}
 		} finally {

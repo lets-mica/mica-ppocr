@@ -183,6 +183,13 @@ public class TaxiReceiptParser extends BaseStructuredParser<TaxiReceiptResult> {
 	 */
 	private static final Pattern CITY_SUFFIX_PATTERN = Pattern.compile(
 		"[\\u4e00-\\u9fa5]*(?:市|省|县|区|州|旗|镇|盟|地区|市辖区|自治州|自治县)$");
+	/**
+	 * 从"XX市税务局"等机构框中切出城市名：2~4 字 + 市/省后缀。
+	 *
+	 * <p>原先在 {@link #parseCity(List)} 内每次调用 {@code Pattern.compile(...)}，
+	 * 提为常量避免每次解析重复编译。
+	 */
+	private static final Pattern CITY_EXTRACTOR_PATTERN = Pattern.compile("([\\u4e00-\\u9fa5]{2,4}(?:市|省))");
 
 	// ------------------------------------------------------------------
 	// 预编译常量：原先行内写法（String#matches / String#replaceAll）每次调用
@@ -877,12 +884,11 @@ public class TaxiReceiptParser extends BaseStructuredParser<TaxiReceiptResult> {
 		}
 		// 4) P1 优化：从"XX市税务局"/"XX市物价局"等机构框中切出城市名
 		//    模式：2-4 字 + "市/省/县/区/州" 后缀 + 机构关键字
-		Pattern cityExtractor = Pattern.compile("([\\u4e00-\\u9fa5]{2,4}(?:市|省))");
 		for (PPOcrV6Result r : results) {
 			String text = r.text().trim();
 			if (text.length() < 4 || text.length() > 12) continue;
 			// 用正则匹配 "XX市+机构关键字" 模式
-			Matcher cityM = cityExtractor.matcher(text);
+			Matcher cityM = CITY_EXTRACTOR_PATTERN.matcher(text);
 			if (!cityM.find()) continue;
 			String cityCandidate = cityM.group(1);
 			// 排除明显非城市的（如"国家税务总局"前缀）

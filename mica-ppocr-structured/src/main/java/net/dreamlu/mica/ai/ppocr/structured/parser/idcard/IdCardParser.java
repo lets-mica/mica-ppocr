@@ -104,6 +104,13 @@ public class IdCardParser extends BaseStructuredParser<IdCardResult> {
 	 * 与 {@code HouseholdRegisterParser.WHITESPACE_OR_IDEO_PATTERN} 同款写法。
 	 */
 	private static final Pattern DATE_WHITESPACE_PATTERN = Pattern.compile("[\\s\\u3000]+");
+	/**
+	 * 性别兜底值：值框堆叠在"性别"标签正下方时，从文本首部切出"男"/"女"。
+	 *
+	 * <p>原先在 {@link #matchValueBelowLabel} 内每次调用 {@code Pattern.compile(valuePattern)}，
+	 * 但唯一调用方固定传 "男|女" ⇒ 提为常量，避免每次解析重复编译。
+	 */
+	private static final Pattern GENDER_VALUE_PATTERN = Pattern.compile("男|女");
 
 	/**
 	 * 构造身份证解析器，绑定推理引擎。
@@ -168,7 +175,7 @@ public class IdCardParser extends BaseStructuredParser<IdCardResult> {
 			return LabelMatcher.toParsedField(labelValue, FieldSource.LABEL, cut);
 		}
 		// 3. 兜底：值框堆叠在"性别"标签正下方（同 x 范围、y 在下方）
-		LabelMatcher.LabeledMatch below = matchValueBelowLabel(results, "性别", "男|女");
+		LabelMatcher.LabeledMatch below = matchValueBelowLabel(results, "性别", GENDER_VALUE_PATTERN);
 		if (below.hasValue()) {
 			return LabelMatcher.toParsedField(below, FieldSource.LABEL);
 		}
@@ -183,10 +190,10 @@ public class IdCardParser extends BaseStructuredParser<IdCardResult> {
 	 *
 	 * @param results      OCR 结果列表
 	 * @param label        字段标签（用于定位 label 框）
-	 * @param valuePattern 值文本首部需匹配的正则（如 "男|女"）
+	 * @param valuePattern 值文本首部需匹配的正则（如 {@link #GENDER_VALUE_PATTERN}）
 	 * @return 切出的字段值 + 值框；无候选时返回仅含 null value 的 LabeledMatch
 	 */
-	private static LabelMatcher.LabeledMatch matchValueBelowLabel(List<PPOcrV6Result> results, String label, String valuePattern) {
+	private static LabelMatcher.LabeledMatch matchValueBelowLabel(List<PPOcrV6Result> results, String label, Pattern valuePattern) {
 		PPOcrV6Result labelBox = LabelMatcher.findLabelBox(results, label);
 		if (labelBox == null) {
 			return LabelMatcher.LabeledMatch.textOnly(null);
@@ -194,7 +201,6 @@ public class IdCardParser extends BaseStructuredParser<IdCardResult> {
 		int labelMinX = LabelMatcher.minX(labelBox);
 		int labelMaxX = LabelMatcher.maxX(labelBox);
 		int labelMaxY = LabelMatcher.maxY(labelBox);
-		java.util.regex.Pattern p = java.util.regex.Pattern.compile(valuePattern);
 		for (PPOcrV6Result r : results) {
 			if (r == labelBox) {
 				continue;
@@ -222,7 +228,7 @@ public class IdCardParser extends BaseStructuredParser<IdCardResult> {
 				continue;
 			}
 			// 值文本首部必须匹配 valuePattern
-			java.util.regex.Matcher m = p.matcher(text);
+			Matcher m = valuePattern.matcher(text);
 			if (!m.find() || m.start() > 2) {
 				// 只接受首部匹配（容忍 1-2 字前缀噪声如空格）
 				continue;
