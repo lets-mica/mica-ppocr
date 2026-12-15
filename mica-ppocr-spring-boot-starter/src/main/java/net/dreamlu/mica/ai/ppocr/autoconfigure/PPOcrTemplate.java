@@ -62,9 +62,9 @@ import java.util.*;
  * </ul>
  *
  * <p>内部按 {@code parser.getClass()} 建索引，相同类型重复注册以首次为准（{@link LinkedHashMap} 保序）。
- * ⚠️ 由此带来的约束：解析器若被 Spring AOP 代理（CGLIB/JDK），运行时类会变成
- * {@code Xxx$$SpringCGLIB$$0}，此时 {@code get(Xxx.class)} 将抛「未注册解析器」——
- * 需要按声明类型查找，或改用类型专用的 getter。
+ * 解析器若被 Spring AOP CGLIB 代理，运行时类会变成 {@code Xxx$$SpringCGLIB$$0}：
+ * 查表未命中时会按「声明类型可赋值」回退匹配（代理类是目标类的子类），
+ * 因此 {@code get(Xxx.class)} 仍能拿到代理实例。
  *
  * <p>典型用法（Spring Boot 上传）：
  * <pre>
@@ -291,6 +291,15 @@ public final class PPOcrTemplate {
 			throw new IllegalArgumentException("type must not be null");
 		}
 		BaseStructuredParser<?> parser = parsers.get(type);
+		if (parser == null) {
+			// AOP 代理（CGLIB）的运行时类是目标类的子类：按声明类型可赋值回退匹配
+			for (BaseStructuredParser<?> candidate : parsers.values()) {
+				if (type.isInstance(candidate)) {
+					parser = candidate;
+					break;
+				}
+			}
+		}
 		if (parser == null) {
 			throw new IllegalArgumentException("No parser registered: " + type.getName());
 		}

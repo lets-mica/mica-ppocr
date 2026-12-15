@@ -38,6 +38,8 @@ class PPOCRAutoConfigurationTest {
 		app.start(null);
 
 		assert null == app.context().getBean(PPOcrV6Config.class);
+		// 关闭 Starter 时配置对象也不应注册（与 Spring 端对齐）
+		assert null == app.context().getBean(PPOCRProperties.class);
 	}
 
 	@Test
@@ -86,6 +88,32 @@ class PPOCRAutoConfigurationTest {
 
 		assert reference.get() instanceof IllegalArgumentException;
 		assert reference.get().getMessage().contains("file not found");
+	}
+
+	/**
+	 * 必填模型路径为纯空白时，应与 Spring 端一致在配置校验阶段判为缺失（而不是放行到引擎报 file not found）。
+	 */
+	@Test
+	void shouldRejectBlankRequiredPathAsMissing() throws Throwable {
+		SimpleSolonApp app = new SimpleSolonApp(PPOCRAutoConfigurationTest.class);
+		app.cfg().put("mica.ai.ppocr.det-model-path", "   ");
+		app.cfg().put("mica.ai.ppocr.rec-model-path", "/models/rec.onnx");
+		app.cfg().put("mica.ai.ppocr.rec-char-dict-path", "/models/dict.txt");
+
+		AtomicReference<Throwable> reference = new AtomicReference<>();
+		try {
+			app.start(null);
+		} catch (Throwable e) {
+			Throwable root = Utils.throwableUnwrap(e.getCause());
+			while (root.getCause() != null) {
+				root = root.getCause();
+			}
+			reference.set(root);
+		}
+
+		assert reference.get() instanceof IllegalArgumentException;
+		assert reference.get().getMessage().contains("必须配置");
+		assert reference.get().getMessage().contains("mica.ai.ppocr.det-model-path");
 	}
 
 	/**

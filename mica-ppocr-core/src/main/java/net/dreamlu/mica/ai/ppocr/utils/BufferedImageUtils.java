@@ -62,7 +62,12 @@ public class BufferedImageUtils {
 		}
 		byte[] data = ((DataBufferByte) bgr.getRaster().getDataBuffer()).getData();
 		Mat mat = new Mat(height, width, CvType.CV_8UC3);
-		mat.put(0, 0, data);
+		try {
+			mat.put(0, 0, data);
+		} catch (RuntimeException | Error e) {
+			mat.release();
+			throw e;
+		}
 		return mat;
 	}
 }

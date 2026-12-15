@@ -13,6 +13,17 @@
 - fix(structured): `rightOverlapTolerance` 参数不再是空转死参数 —— 该参数自初始版本起就被丢弃，按 javadoc 调容差不产生任何效果；现已接入取值判定，调大容差可容忍值框中心落在标签中心左侧。回归测试见 `LabelMatcherTest`。
 - fix(structured): 结婚证/驾驶证/身份证在标签与值合并成一框时不再丢字段 —— 结婚证姓名与身份证件号、驾驶证姓名与准驾车型、身份证有效期限（含「长期」）原先因取值入口不认合并框或正则覆盖不全而恒为 null；现统一走前缀剥值、放宽准驾车型正则到 4 字符（支持 A1A2）、正则兜底改子串语义。⚠️ 行为变更：这些版面的对应字段由 null 变为有值。回归测试见 `MarriageCertificateParserTest` / `DriverLicenseParserTest` / `IdCardParserTest`。
 - fix(core): ONNX Runtime 输出张量的零拷贝读取增加 buffer 偏移校验 —— 原先只检查 `hasArray()`，若 ORT 升级后返回带 `arrayOffset()` 的堆 buffer 视图，会静默读到错位数据（检测框/识别文本出错且不报错）；现偏移或非零 position 一律回退拷贝。回归测试见 `PPOcrV6EngineTensorAccessTest`。
+- fix(core): PDF 配置取值增加范围校验 —— `render-dpi` 限制在 72~600、`min-text-chars >= 1`、`min-readable-ratio` 限制在 (0, 1]，越界在配置装配与首次 PDF 解析时抛可读异常；此前 `render-dpi <= 0` 会被 PDFBox 夹成 1×1 像素静默产出空页、过大直接 OOM，两个文本层阈值同时改小会把无文本层的扫描页误判为「文本层可用」而跳过 OCR 返回空页，且文本层产出 0 字符时不再走文本层通道。⚠️ 行为变更：非法 PDF 配置不再被静默接受，容器启动或首次解析 PDF 时会失败。回归测试见 `PdfOcrConfigWiringTest` / `PdfTextLayerCoordinateTest`。
+- fix(core): PDF 文本层单页抽取异常不再中止整份文档 —— 单页内容流损坏时该页降级「渲染 + OCR」并记 WARN，其余页照常处理；渲染通道也失败时才让整份失败，异常信息带 1-based 页码与通道名（此前只有 PDFBox 原始消息、无页号）。回归测试见 `PdfTextLayerCoordinateTest`。
+- fix(starter): Solon 端 `mica.ai.ppocr.enabled=false` 时不再注册 `PPOCRProperties` 配置 Bean —— 此前只关闭了三个自动配置类，配置对象仍留在容器里，与 Spring 端及文档所述「关闭 Starter 不注册任何 Bean」相反。⚠️ 行为变更：Solon 应用在关闭 Starter 后按类型注入 `PPOCRProperties` 将导致注入失败（与 Spring 一致）。回归测试见 `PPOCRAutoConfigurationTest`。
+- fix(core): 加密 PDF 支持可选打开密码，并补充加载失败上下文 —— `PdfOcrConfig` 新增 `password`（两端 `mica.ai.ppocr.pdf.password` 可配），此前加密 PDF 一律失败且只抛 PDFBox 原始消息；现未提供或密码错误时异常统一带「PDF 解析失败（文档可能已加密，或文件已损坏）」并保留原始异常为 cause。⚠️ 行为变更：PDF 加载失败的异常消息格式变化。回归测试见 `PdfTextLayerCoordinateTest` / `PdfOcrConfigWiringTest`。
+- fix(core): 0 页 PDF 不再静默返回空列表 —— 显式抛可读异常（「PDF 文档没有任何页面」），调用方不再无法区分空文档与识别无字。回归测试见 `PdfTextLayerCoordinateTest`。
+- fix(core): `BufferedImageUtils.toBgrMat` 在 `mat.put` 异常路径释放 native Mat —— 当前调用路径不会触发，属防御性兜底，避免异常时 native 内存泄漏。
+- fix(starter): Spring 端 `PPOcrTemplate` 兼容被 AOP 代理的解析器 —— 构造期按运行时类建索引，解析器被 CGLIB 代理后 `get(声明类型)` 曾抛「未注册解析器」；现查表未命中时按声明类型可赋值回退匹配，与 Solon 端行为对齐。回归测试见 `StructuredParserAutoConfigurationTest`。
+- fix(starter): Solon 端必填路径校验与 Spring 对齐 —— `det-model-path` / `rec-model-path` / `rec-char-dict-path` 为纯空白时此前会被放行、一路走到引擎才报 `file not found`；现与 Spring 一样在启动期判为缺失并报「必须配置」。回归测试见 `PPOCRAutoConfigurationTest`。
+- perf(core): PDF 渲染通道改用 `ImageType.BGR` 直出 —— PDFBox 直接产出 `TYPE_3BYTE_BGR` 位图，`toBgrMat` 走零拷贝分支，省掉每页一份全尺寸 `BufferedImage` 重绘（A4 @200 DPI 约 11.6 MB/页）；渲染像素通道顺序与识别结果不变，回归测试见 `PdfTextLayerCoordinateTest`。
+- refactor(starter): 清理 Solon 端 `PPOcrTemplate.get` 的重复查表死代码。
+- docs(starter): 明确 customizer 排序语义仅 Spring 端支持（Solon 端不保证顺序）；修正两端 README 必填校验报错文案的字段名为 `mica.ai.ppocr.det-model-path`。
 
 ### v1.2.6 - 2026-11-13
 - feat(structured): 身份证 / 驾驶证 / 银行卡补上 `fieldBoxes` 回填 —— 10 个内置解析器现已全部支持 `fieldBoxes`，字段可视化与高亮定位不必再自己按文本二次匹配。⚠️ 行为变更：这 3 个解析器的 `fieldBoxes` 由空 map 变为有内容。

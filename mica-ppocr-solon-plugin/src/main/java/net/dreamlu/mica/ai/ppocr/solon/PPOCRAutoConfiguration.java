@@ -23,7 +23,6 @@ import org.noear.solon.annotation.Bean;
 import org.noear.solon.annotation.Condition;
 import org.noear.solon.annotation.Configuration;
 import org.noear.solon.annotation.Inject;
-import org.noear.solon.core.util.Assert;
 
 import java.util.List;
 
@@ -41,7 +40,8 @@ import java.util.List;
 public class PPOCRAutoConfiguration {
 
 	private static void requireNonBlank(String value, String name) {
-		if (Assert.isEmpty(value)) {
+		// 与 Spring 端 StringUtils.hasText 对齐：null / "" / 纯空白都判缺失
+		if (value == null || value.trim().isEmpty()) {
 			throw new IllegalArgumentException(
 				"mica-ppocr 启用失败：[" + name + "] 必须配置（可在 app.yml 中设置 mica.ai.ppocr.enabled=false 关闭该 Starter）");
 		}

@@ -104,7 +104,8 @@ class PdfAutoConfigurationTest {
 				"mica.ai.ppocr.pdf.render-dpi=300",
 				"mica.ai.ppocr.pdf.min-text-chars=50",
 				"mica.ai.ppocr.pdf.min-readable-ratio=0.8",
-				"mica.ai.ppocr.pdf.force-ocr=true"
+				"mica.ai.ppocr.pdf.force-ocr=true",
+				"mica.ai.ppocr.pdf.password=secret"
 			)
 			.run(context -> {
 				assertThat(context).hasBean("pdfOcrConfig");
@@ -113,6 +114,7 @@ class PdfAutoConfigurationTest {
 				assertThat(cfg.getMinTextChars()).isEqualTo(50);
 				assertThat(cfg.getMinReadableRatio()).isEqualTo(0.8);
 				assertThat(cfg.isForceOcr()).isTrue();
+				assertThat(cfg.getPassword()).isEqualTo("secret");
 			});
 	}
 }

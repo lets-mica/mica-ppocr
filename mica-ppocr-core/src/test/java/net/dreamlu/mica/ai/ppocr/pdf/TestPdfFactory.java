@@ -16,10 +16,13 @@
 
 package net.dreamlu.mica.ai.ppocr.pdf;
 
+import org.apache.pdfbox.Loader;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.pdmodel.PDPage;
 import org.apache.pdfbox.pdmodel.PDPageContentStream;
 import org.apache.pdfbox.pdmodel.common.PDRectangle;
+import org.apache.pdfbox.pdmodel.encryption.AccessPermission;
+import org.apache.pdfbox.pdmodel.encryption.StandardProtectionPolicy;
 import org.apache.pdfbox.pdmodel.font.PDType1Font;
 import org.apache.pdfbox.pdmodel.font.Standard14Fonts;
 import org.apache.pdfbox.pdmodel.graphics.image.LosslessFactory;
@@ -197,6 +200,50 @@ final class TestPdfFactory {
 				cs.drawImage(pdImage, 50, 600, 400, 200);
 			}
 
+			ByteArrayOutputStream out = new ByteArrayOutputStream();
+			doc.save(out);
+			return out.toByteArray();
+		}
+	}
+
+	/**
+	 * 生成带纯红图像块的整页位图 PDF（无文本层），用于校验渲染通道的 BGR 通道顺序。
+	 */
+	static byte[] redImagePdf() throws IOException {
+		BufferedImage image = new BufferedImage(200, 100, BufferedImage.TYPE_INT_RGB);
+		Graphics2D g = image.createGraphics();
+		try {
+			g.setColor(Color.RED);
+			g.fillRect(0, 0, 200, 100);
+		} finally {
+			g.dispose();
+		}
+		try (PDDocument doc = new PDDocument()) {
+			PDPage page = new PDPage(PDRectangle.A4);
+			doc.addPage(page);
+			PDImageXObject pdImage = LosslessFactory.createFromImage(doc, image);
+			try (PDPageContentStream cs = new PDPageContentStream(doc, page)) {
+				cs.drawImage(pdImage, 100, 500, 200, 100);
+			}
+			ByteArrayOutputStream out = new ByteArrayOutputStream();
+			doc.save(out);
+			return out.toByteArray();
+		}
+	}
+
+	/**
+	 * 用打开密码加密已有 PDF 字节。
+	 *
+	 * @param source       原始 PDF 字节
+	 * @param userPassword 用户（打开）密码
+	 * @return 加密后的 PDF 字节
+	 */
+	static byte[] encryptedPdf(byte[] source, String userPassword) throws IOException {
+		try (PDDocument doc = Loader.loadPDF(source)) {
+			AccessPermission permission = new AccessPermission();
+			permission.setCanExtractContent(true);
+			StandardProtectionPolicy policy = new StandardProtectionPolicy(userPassword, userPassword, permission);
+			doc.protect(policy);
 			ByteArrayOutputStream out = new ByteArrayOutputStream();
 			doc.save(out);
 			return out.toByteArray();

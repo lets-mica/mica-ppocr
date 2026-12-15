@@ -292,20 +292,15 @@ public final class PPOcrTemplate {
 		if (type == null) {
 			throw new IllegalArgumentException("type must not be null");
 		}
-		BaseStructuredParser<?> structuredParser = this.parsers.get(type);
-		if (structuredParser != null) {
-			return type.cast(structuredParser);
-		}
 		BaseStructuredParser<?> parser = this.parsers.get(type);
 		if (parser == null) {
 			parser = this.appContext.getBean(type);
 			if (parser == null) {
 				// AppContext#getBean 在未注册时也会返回 null，此处统一包装成 IAE
 				throw new IllegalArgumentException("No parser registered: " + type.getName());
-			} else {
-				// 缓存以避免重复查找；并发场景下用 putIfAbsent 避免覆盖并发结果
-				this.parsers.putIfAbsent(type, parser);
 			}
+			// 缓存以避免重复查找；并发场景下用 putIfAbsent 避免覆盖并发结果
+			this.parsers.putIfAbsent(type, parser);
 		}
 		return type.cast(parser);
 	}

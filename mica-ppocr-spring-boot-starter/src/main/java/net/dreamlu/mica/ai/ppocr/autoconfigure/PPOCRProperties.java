@@ -200,6 +200,7 @@ public class PPOCRProperties implements PPOcrV6Config.Source {
 	 *         min-text-chars: 20
 	 *         min-readable-ratio: 0.90
 	 *         force-ocr: false
+	 *         password: ""
 	 * </pre>
 	 */
 	private Pdf pdf = new Pdf();
@@ -243,5 +244,10 @@ public class PPOCRProperties implements PPOcrV6Config.Source {
 		 * 强制走 OCR 通道（跳过文本层判定与抽文）。用于已知是扫描件但 PDF 仍被标了文本层的场景。
 		 */
 		private boolean forceOcr = false;
+		/**
+		 * 加密 PDF 的打开密码（默认空，表示未加密或无需密码）。
+		 * 明文密码建议通过环境变量 / 配置中心注入。
+		 */
+		private String password;
 	}
 }

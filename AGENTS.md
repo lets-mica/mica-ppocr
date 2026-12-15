@@ -587,6 +587,28 @@ The pipeline flows: **detect → sort boxes → crop → recognize**.
 ⚠️ **竖排文本仍是文本层通道的盲区**：PDFBox 的「文本方向调整」会把竖排**摆正**成水平，
 坐标与渲染图对不上 —— 这类版式要靠 `forceOcr=true` 兜底（页面 `/Rotate` 则已正确处理，不再是盲区）。
 
+### PDF 双通道：配置校验与单页容错（改 PDF 通道时必须保留）
+
+- **`PdfOcrConfig.validate()` 必须在 `from(Source)` 与 `PdfRuntime.run(...)` 两处调用**：
+  `renderDpi` 合法范围 72~600（PDFBox 把 `<=0` 的 DPI 夹成 1×1 像素 ⇒ 静默空页，过大 ⇒ OOM）；
+  `minTextChars >= 1`、`minReadableRatio ∈ (0, 1]`（两者都放松时无文本层的扫描页会被判为
+  「文本层可用」而跳过 OCR 返回空页）。`from()` 覆盖 yml 装配期 fail fast，`run()` 覆盖直接
+  `builder()` 构造的非法配置。⚠️ 不要把校验挪进 `PdfOcrConfig` 构造器或引擎构造器 ——
+  业务方自定义 `PdfOcrConfig` Bean 可能设大 DPI 供观测，既有测试锁定引擎构造不做范围拒绝。
+- **文本层产出 0 字符一律回落 OCR**（`!textResults.isEmpty()` 前置条件），不依赖阈值配置正确。
+- **单页文本层抽取 `IOException` 不中止整份文档**：该页降级「渲染 + OCR」并记 WARN；
+  裁剪等结构性异常（`doc.getPage(i)`）仍按整份失败处理。渲染通道失败时异常消息带
+  1-based 页码与通道名；文本层与渲染都失败时消息同时含两者。
+  回归护栏：`PdfTextLayerCoordinateTest`（`textExtractionFailureOnOnePage_*` /
+  `bothChannelsFail_*` / `renderFailure_*` / `blankPage_*`）。
+- **渲染通道必须用 `ImageType.BGR` 渲染**：PDFBox 3 直出 `TYPE_3BYTE_BGR` 位图，`toBgrMat`
+  走零拷贝分支；改回 `ImageType.RGB` 会每页多一份全尺寸 `BufferedImage` 重绘（A4 @200 DPI ≈ 11.6 MB），
+  且 `renderChannel_matPixelsUseBgrOrder` 会红。
+- **加密 PDF 密码走 `PdfOcrConfig.password`**（默认 `null`，两端对应 `mica.ai.ppocr.pdf.password`）：
+  空 / null 走无密码加载，非空走 `Loader.loadPDF(..., password)`。加载失败统一包成
+  「PDF 解析失败（文档可能已加密，或文件已损坏）：…」并保留原始 cause。**0 页 PDF 抛
+  `IllegalArgumentException`（「PDF 文档没有任何页面」）**，不静默返回空列表。
+
 ### OpenCV 加载探针测试：子 JVM 的 classpath 不能依赖 surefire 运行模式（改测试时必须保留）
 
 `PPOcrV6EngineOpenCvLoadTest` 要起一个**全新子 JVM** 验证「引擎构造期自己加载 OpenCV native」
@@ -797,6 +819,12 @@ The pipeline flows: **detect → sort boxes → crop → recognize**.
   实现 `PPOcrV6Config.Source` 接口后由 `PPOcrV6Config.from(properties)` 一行转换。
 
 - **`PPOCRPropertiesCustomizer`** — 配置旁路覆盖钩子（按环境切 `tiny`/`small`/`medium` 等）。
+  ⚠️ **排序语义仅 Spring 端支持**（`orderedStream()` 认 `@Order` / `Ordered`）；Solon 4.x 无
+  等价排序注解，注入顺序不保证 —— 两端 javadoc 已明确记录该差异。
+
+- **`PPOcrTemplate`（Spring 端）** — 构造期按 `parser.getClass()` 建索引；解析器被 AOP CGLIB
+  代理时运行时类是 `Xxx$$SpringCGLIB$$0`，`get(声明类型)` 未命中会按**声明类型可赋值**回退匹配
+  （代理类是目标类的子类）。回归测试见 `StructuredParserAutoConfigurationTest#templateFindsParserProxyByDeclaredType`。
 
 - **`StructuredParserAutoConfiguration`** — 注册 10 个内置解析器与 `PPOcrTemplate`：
 
@@ -824,6 +852,12 @@ The pipeline flows: **detect → sort boxes → crop → recognize**.
 - **`PpocrPlugin`**（`integration/` 包）— 插件入口，**显式 `beanMake` 各自动配置类**：
   `PPOCRProperties` / `PPOCRAutoConfiguration` /
   `PdfAutoConfiguration` / `StructuredParserAutoConfiguration`。
+  ⚠️ `PPOCRProperties` **自身也挂了 `mica.ai.ppocr.enabled` 条件**（类级 `@Condition`）——
+  插件对它是无条件 `beanMake`，若类上不加条件，关闭 Starter 后配置对象仍会留在容器里，
+  与 Spring 端及文档承诺的「不注册任何 Bean」相反。回归测试见 `PPOCRAutoConfigurationTest`。
+- **必填路径校验**（Solon `PPOCRAutoConfiguration.requireNonBlank`）必须同时挡 null / 空串 /
+  **纯空白**（`value == null || value.trim().isEmpty()`），与 Spring 端 `StringUtils.hasText` 对齐；
+  Solon 的 `Assert.isEmpty` 不 trim，纯空白会放行到引擎才报 `file not found`。
 
 ### Porting conventions
 

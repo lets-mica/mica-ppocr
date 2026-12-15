@@ -16,6 +16,7 @@
 
 package net.dreamlu.mica.ai.ppocr.autoconfigure;
 
+import net.dreamlu.mica.ai.ppocr.config.PPOcrV6Config;
 import net.dreamlu.mica.ai.ppocr.engine.PPOcrV6Engine;
 import net.dreamlu.mica.ai.ppocr.pdf.PdfOcrConfig;
 import net.dreamlu.mica.ai.ppocr.structured.parser.bankcard.BankCardParser;
@@ -24,8 +25,10 @@ import net.dreamlu.mica.ai.ppocr.structured.parser.vehicle.VehicleLicenseParser;
 import net.dreamlu.mica.ai.ppocr.utils.CollUtil;
 import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.Test;
+import org.springframework.aop.framework.ProxyFactory;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
+import org.springframework.context.support.GenericApplicationContext;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -106,6 +109,37 @@ class StructuredParserAutoConfigurationTest {
 				assertThat(context).hasSingleBean(PdfOcrConfig.class);
 				context.getBean(PPOcrV6Engine.class).close();
 			});
+	}
+
+	/**
+	 * 解析器被 Spring AOP CGLIB 代理后，{@code get(声明类型)} 仍应命中（按可赋值回退匹配）。
+	 */
+	@Test
+	void templateFindsParserProxyByDeclaredType() {
+		Path root = findRepositoryRoot();
+		Path modelDir = root.resolve("models/ppocr-v6/tiny");
+		Assumptions.assumeTrue(Files.isDirectory(modelDir), "requires tiny models on disk");
+
+		VehicleLicenseParser target = new VehicleLicenseParser(null);
+		ProxyFactory proxyFactory = new ProxyFactory(target);
+		proxyFactory.setProxyTargetClass(true);
+		Object proxy = proxyFactory.getProxy();
+		assertThat(proxy.getClass()).isNotEqualTo(VehicleLicenseParser.class);
+
+		GenericApplicationContext context = new GenericApplicationContext();
+		context.registerBean("vehicleLicenseParser", VehicleLicenseParser.class, () -> (VehicleLicenseParser) proxy);
+		context.refresh();
+		PPOcrV6Config config = PPOcrV6Config.builder()
+			.detModelPath(modelDir.resolve("det.onnx").toString())
+			.recModelPath(modelDir.resolve("rec.onnx").toString())
+			.recCharDictPath(modelDir.resolve("dict.txt").toString())
+			.build();
+		try (PPOcrV6Engine engine = new PPOcrV6Engine(config)) {
+			PPOcrTemplate template = new PPOcrTemplate(context, engine);
+			assertThat(template.get(VehicleLicenseParser.class)).isSameAs(proxy);
+		} finally {
+			context.close();
+		}
 	}
 
 	private static Path findRepositoryRoot() {

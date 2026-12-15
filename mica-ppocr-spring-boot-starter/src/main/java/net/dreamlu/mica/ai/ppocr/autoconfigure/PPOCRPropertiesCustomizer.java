@@ -40,7 +40,9 @@ import net.dreamlu.mica.ai.ppocr.config.PPOcrV6Config;
  * }
  * </pre>
  *
- * <p>实现按 Spring 容器顺序生效；多个 customizer 时建议使用 {@code @Order} 显式控制。
+ * <p>排序语义<b>仅 Spring 端支持</b>：实现按 Spring 容器顺序生效，多个 customizer 时可用
+ * {@code @Order} / {@code Ordered} 显式控制；Solon 端没有等价排序能力，注入顺序不保证
+ * （见 Solon 端 {@code PPOCRPropertiesCustomizer} 的排序说明）。
  *
  * <p>⚠️ <b>执行顺序说明</b>：自动配置是「先校验必填项 → 再应用 customizer」，
  * 因此 {@code det-model-path} / {@code rec-model-path} / {@code rec-char-dict-path}

@@ -16,6 +16,7 @@
 
 package net.dreamlu.mica.ai.ppocr.pdf;
 
+import lombok.extern.slf4j.Slf4j;
 import net.dreamlu.mica.ai.ppocr.engine.PPOcrV6Result;
 import net.dreamlu.mica.ai.ppocr.postprocessor.DbDetParams;
 import net.dreamlu.mica.ai.ppocr.utils.BufferedImageUtils;
@@ -55,12 +56,32 @@ import java.util.List;
  *
  * @author L.cm
  */
+@Slf4j
 public class PdfRuntime {
 
 	/**
 	 * PDF 文本层抽取器（无状态，线程安全，复用）。
 	 */
-	private final PdfTextExtractor textExtractor = new PdfTextExtractor();
+	private final PdfTextExtractor textExtractor;
+
+	/**
+	 * 默认构造：使用标准 {@link PdfTextExtractor}。
+	 */
+	public PdfRuntime() {
+		this(new PdfTextExtractor());
+	}
+
+	/**
+	 * 指定文本层抽取器（包级可见，供测试注入可控实现）。
+	 *
+	 * @param textExtractor 文本层抽取器（不可为 null）
+	 */
+	PdfRuntime(PdfTextExtractor textExtractor) {
+		if (textExtractor == null) {
+			throw new IllegalArgumentException("textExtractor must not be null");
+		}
+		this.textExtractor = textExtractor;
+	}
 
 	/**
 	 * PDF 双通道解析（核心入口）。
@@ -86,7 +107,8 @@ public class PdfRuntime {
 		if (bridge == null) {
 			throw new IllegalArgumentException("bridge must not be null");
 		}
-		try (PDDocument doc = Loader.loadPDF(pdfBytes)) {
+		config.validate();
+		try (PDDocument doc = loadDocument(pdfBytes, config.getPassword())) {
 			return runPages(doc, config, detParams, bridge);
 		}
 	}
@@ -119,14 +141,70 @@ public class PdfRuntime {
 		if (bridge == null) {
 			throw new IllegalArgumentException("bridge must not be null");
 		}
-		try (PDDocument doc = Loader.loadPDF(pdfFile)) {
+		config.validate();
+		try (PDDocument doc = loadDocument(pdfFile, config.getPassword())) {
 			return runPages(doc, config, detParams, bridge);
 		}
 	}
 
 	/**
+	 * 加载 PDF 字节（可选打开密码）：加载失败统一包一层带「可能已加密 / 文件已损坏」上下文的异常。
+	 *
+	 * @param pdfBytes PDF 字节
+	 * @param password 打开密码；{@code null} / 空串表示未提供
+	 * @return 已加载的 PDF 文档（调用方负责 close）
+	 * @throws IOException 加载失败（加密 / 损坏等）
+	 */
+	private static PDDocument loadDocument(byte[] pdfBytes, String password) throws IOException {
+		try {
+			return hasPassword(password) ? Loader.loadPDF(pdfBytes, password) : Loader.loadPDF(pdfBytes);
+		} catch (IOException e) {
+			throw parseFailure(e);
+		}
+	}
+
+	/**
+	 * 加载 PDF 文件（可选打开密码）。
+	 *
+	 * @param pdfFile  PDF 文件
+	 * @param password 打开密码；{@code null} / 空串表示未提供
+	 * @return 已加载的 PDF 文档（调用方负责 close）
+	 * @throws IOException 加载失败（加密 / 损坏等）
+	 */
+	private static PDDocument loadDocument(File pdfFile, String password) throws IOException {
+		try {
+			return hasPassword(password) ? Loader.loadPDF(pdfFile, password) : Loader.loadPDF(pdfFile);
+		} catch (IOException e) {
+			throw parseFailure(e);
+		}
+	}
+
+	/**
+	 * 判断是否提供了非空密码。
+	 *
+	 * @param password 密码
+	 * @return true 表示需要按带密码方式加载
+	 */
+	private static boolean hasPassword(String password) {
+		return password != null && !password.isEmpty();
+	}
+
+	/**
+	 * 包装 PDF 加载失败的异常，补充可读上下文并保留原始异常为 cause。
+	 *
+	 * @param cause PDFBox 原始异常
+	 * @return 带上下文的异常
+	 */
+	private static IOException parseFailure(IOException cause) {
+		return new IOException("PDF 解析失败（文档可能已加密，或文件已损坏）：" + cause.getMessage(), cause);
+	}
+
+	/**
 	 * 按 {@code config} 遍历所有页：文本层质量达标时直接走 {@link PdfTextExtractor}，
 	 * 否则降级到渲染 + OCR。{@code forceOcr=true} 时跳过文本层抽取，全走 OCR。
+	 *
+	 * <p>单页文本层抽取抛 {@link IOException} 时<b>不中止整份文档</b>：该页降级走渲染 + OCR
+	 * 并记 WARN；只有渲染通道也失败才让整份失败（异常信息带页码与通道）。
 	 *
 	 * <p>文本层抽出的坐标单位是 PDF point，渲染通道的坐标单位是渲染位图像素，
 	 * 两者在进入结果列表前统一换算到<b>渲染图像素坐标</b>（见 {@link #toRenderedPixels}），
@@ -142,6 +220,9 @@ public class PdfRuntime {
 	private List<PdfPageResult> runPages(PDDocument doc, PdfOcrConfig config, DbDetParams detParams,
 										 PdfOcrBridge bridge) throws IOException {
 		int pageCount = doc.getNumberOfPages();
+		if (pageCount == 0) {
+			throw new IllegalArgumentException("PDF 文档没有任何页面");
+		}
 		List<PdfPageResult> pages = new ArrayList<>(pageCount);
 		PDFRenderer renderer = null;
 		for (int i = 0; i < pageCount; i++) {
@@ -150,9 +231,24 @@ public class PdfRuntime {
 				pages.add(ocrPage(i, renderer, config, detParams, bridge));
 				continue;
 			}
-			List<PPOcrV6Result> textResults = textExtractor.extract(doc, i);
+			List<PPOcrV6Result> textResults;
+			try {
+				textResults = textExtractor.extract(doc, i);
+			} catch (IOException e) {
+				// 单页文本层抽取失败（内容流损坏等）不中止整份文档：该页降级渲染 + OCR
+				log.warn("PDF 第 {} 页文本层抽取失败，降级渲染 + OCR：{}", i + 1, e.getMessage());
+				try {
+					renderer = ensureRenderer(doc, renderer);
+					pages.add(ocrPage(i, renderer, config, detParams, bridge));
+				} catch (IOException renderError) {
+					throw new IOException("PDF 第 " + (i + 1) + " 页文本层抽取与渲染通道均失败："
+						+ renderError.getMessage(), renderError);
+				}
+				continue;
+			}
 			PdfTextQuality quality = textExtractor.quality(textResults);
-			if (quality.usable(config.getMinTextChars(), config.getMinReadableRatio())) {
+			// 文本层产出 0 字符一律回落 OCR，避免阈值配置退化成静默空页
+			if (!textResults.isEmpty() && quality.usable(config.getMinTextChars(), config.getMinReadableRatio())) {
 				pages.add(new PdfPageResult(i, false, toRenderedPixels(doc.getPage(i), textResults, config.getRenderDpi())));
 			} else {
 				renderer = ensureRenderer(doc, renderer);
@@ -206,12 +302,19 @@ public class PdfRuntime {
 	 * @param detParams DB 参数；{@code null} 表示使用引擎默认
 	 * @param bridge    渲染通道的 OCR 回调（不可为 null）
 	 * @return 该页 OCR 结果，{@code viaOcr=true}
-	 * @throws IOException 渲染失败
+	 * @throws IOException 渲染失败（消息带 1-based 页码与「渲染通道」）
 	 */
-	private PdfPageResult ocrPage(int pageIndex, PDFRenderer renderer, PdfOcrConfig config,
-								  DbDetParams detParams, PdfOcrBridge bridge) throws IOException {
+	PdfPageResult ocrPage(int pageIndex, PDFRenderer renderer, PdfOcrConfig config,
+						  DbDetParams detParams, PdfOcrBridge bridge) throws IOException {
 		// OpenCV 原生库已在引擎构造期由 ensureOpenCvLoaded() 加载（幂等），此处无需再加载
-		BufferedImage image = renderer.renderImageWithDPI(pageIndex, config.getRenderDpi(), ImageType.RGB);
+		BufferedImage image;
+		try {
+			// 直接以 BGR 渲染（PDFBox 3 原生支持，产出 TYPE_3BYTE_BGR），
+			// 让 toBgrMat 走零拷贝分支，省掉每页一份全尺寸 BufferedImage 重绘
+			image = renderer.renderImageWithDPI(pageIndex, config.getRenderDpi(), ImageType.BGR);
+		} catch (IOException e) {
+			throw new IOException("PDF 第 " + (pageIndex + 1) + " 页渲染通道失败：" + e.getMessage(), e);
+		}
 		Mat mat = BufferedImageUtils.toBgrMat(image);
 		List<PPOcrV6Result> results;
 		try {

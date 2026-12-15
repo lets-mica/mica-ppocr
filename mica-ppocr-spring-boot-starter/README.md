@@ -70,6 +70,7 @@ mica:
       #   min-text-chars: 20                                  # 文本层最少字符数
       #   min-readable-ratio: 0.90                            # 文本层可读字符占比下限
       #   force-ocr: false                                    # 强制所有页走渲染 + OCR
+      #   password: ""                                        # 加密 PDF 打开密码（可选）
 ```
 
 ### 2.1 配置项总表（全量）
@@ -104,6 +105,7 @@ mica:
 | `mica.ai.ppocr.pdf.min-text-chars` | int | `20` | 文本层判定的最少字符数。低于此值视为无文本层，走「渲染 + OCR」 |
 | `mica.ai.ppocr.pdf.min-readable-ratio` | double | `0.90` | 文本层判定中可读字符的最低占比。低于此值视为无文本层 |
 | `mica.ai.ppocr.pdf.force-ocr` | boolean | `false` | 强制走 OCR 通道（跳过文本层判定）。用于「扫描件却被标了文本层」的场景 |
+| `mica.ai.ppocr.pdf.password` | String | - | 加密 PDF 的打开密码（可选）。明文密码建议通过环境变量 / 配置中心注入 |
 
 ### 2.2 必填校验
 
@@ -111,7 +113,7 @@ mica:
 **任一缺失都会导致启动失败**，报错信息形如：
 
 ```text
-mica-ppocr 启用失败：[det-model-path] 必须配置（可在 application.yml 中设置 mica.ai.ppocr.enabled=false 关闭该 Starter）
+mica-ppocr 启用失败：[mica.ai.ppocr.det-model-path] 必须配置（可在 application.yml 中设置 mica.ai.ppocr.enabled=false 关闭该 Starter）
 ```
 
 ### 2.3 总开关 `enabled=false` 的行为

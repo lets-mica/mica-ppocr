@@ -17,6 +17,7 @@
 package net.dreamlu.mica.ai.ppocr.pdf;
 
 import net.dreamlu.mica.ai.ppocr.engine.PPOcrV6Result;
+import net.dreamlu.mica.ai.ppocr.postprocessor.DbDetParams;
 import org.apache.pdfbox.Loader;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.rendering.ImageType;
@@ -25,14 +26,17 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
 import java.awt.image.BufferedImage;
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.util.Collections;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -142,6 +146,159 @@ class PdfTextLayerCoordinateTest {
 
 		// 且与该页渲染图上的墨迹重合
 		assertInkMatchesBox(pages, pdf, 0);
+	}
+
+	@Test
+	void blankPage_fallsBackToOcrEvenAtLooseThresholds() throws IOException {
+		byte[] pdf = TestPdfFactory.imageOnlyPdf();
+		AtomicBoolean bridgeCalled = new AtomicBoolean(false);
+		// 最小合法阈值：仍不能把 0 字符的无文本层页面判为「文本层可用」
+		PdfOcrConfig loose = PdfOcrConfig.builder()
+			.renderDpi(DPI)
+			.minTextChars(1)
+			.minReadableRatio(0.01)
+			.build();
+		List<PdfPageResult> pages = new PdfRuntime().run(pdf, loose, null, (mat, detParams) -> {
+			bridgeCalled.set(true);
+			return Collections.emptyList();
+		});
+
+		assertEquals(1, pages.size());
+		assertTrue(pages.get(0).viaOcr(), "无文本层的页面必须回落渲染 + OCR 通道");
+		assertTrue(bridgeCalled.get(), "渲染通道应被调用");
+	}
+
+	@Test
+	void textExtractionFailureOnOnePage_fallsBackToOcrWithoutAbortingDocument() throws IOException {
+		byte[] pdf = TestPdfFactory.multiPageTextPdf(2);
+		AtomicInteger ocrCalls = new AtomicInteger();
+		PdfTextExtractor failingOnSecondPage = new PdfTextExtractor() {
+			@Override
+			public List<PPOcrV6Result> extract(PDDocument doc, int pageIndex) throws IOException {
+				if (pageIndex == 1) {
+					throw new IOException("simulated corrupt content stream");
+				}
+				return super.extract(doc, pageIndex);
+			}
+		};
+		PdfRuntime runtime = new PdfRuntime(failingOnSecondPage);
+		List<PdfPageResult> pages = runtime.run(pdf, PdfOcrConfig.builder().renderDpi(DPI).build(), null,
+			(mat, detParams) -> {
+				ocrCalls.incrementAndGet();
+				return Collections.emptyList();
+			});
+
+		assertEquals(2, pages.size(), "单页文本层失败不应中止整份文档");
+		assertFalse(pages.get(0).viaOcr(), "第 1 页文本层正常，仍走文本层通道");
+		assertTrue(pages.get(1).viaOcr(), "第 2 页文本层异常，应降级渲染 + OCR");
+		assertEquals(1, ocrCalls.get(), "只应对失败的页调用渲染通道");
+	}
+
+	@Test
+	void renderFailure_exceptionMessageCarriesPageAndChannel() throws Exception {
+		PDDocument doc = new PDDocument();
+		try {
+			PDFRenderer failingRenderer = new PDFRenderer(doc) {
+				@Override
+				public BufferedImage renderImageWithDPI(int page, float scale, ImageType imageType) throws IOException {
+					throw new IOException("simulated render failure");
+				}
+			};
+			IOException e = assertThrows(IOException.class, () -> new PdfRuntime().ocrPage(0, failingRenderer,
+				PdfOcrConfig.builder().renderDpi(DPI).build(), null,
+				(mat, detParams) -> Collections.emptyList()));
+			assertTrue(e.getMessage().contains("第 1 页"), "异常消息应带页码: " + e.getMessage());
+			assertTrue(e.getMessage().contains("渲染通道"), "异常消息应带通道名: " + e.getMessage());
+			assertTrue(e.getCause() instanceof IOException, "应保留原始异常为 cause");
+		} finally {
+			doc.close();
+		}
+	}
+
+	@Test
+	void bothChannelsFail_exceptionMessageCarriesPageAndChannels() throws IOException {
+		byte[] pdf = TestPdfFactory.textPdf(TestPdfFactory.spec("FAILING PAGE SAMPLE TEXT", 60, 700, 12));
+		PdfTextExtractor failingExtractor = new PdfTextExtractor() {
+			@Override
+			public List<PPOcrV6Result> extract(PDDocument doc, int pageIndex) throws IOException {
+				throw new IOException("simulated text layer failure");
+			}
+		};
+		PdfRuntime runtime = new PdfRuntime(failingExtractor) {
+			@Override
+			PdfPageResult ocrPage(int pageIndex, PDFRenderer renderer, PdfOcrConfig config,
+								  DbDetParams detParams, PdfOcrBridge bridge) throws IOException {
+				throw new IOException("simulated render failure");
+			}
+		};
+		IOException e = assertThrows(IOException.class, () -> runtime.run(pdf,
+			PdfOcrConfig.builder().renderDpi(DPI).build(), null,
+			(mat, detParams) -> Collections.emptyList()));
+
+		assertTrue(e.getMessage().contains("第 1 页"), "异常消息应带页码: " + e.getMessage());
+		assertTrue(e.getMessage().contains("文本层抽取"), "异常消息应带文本层通道: " + e.getMessage());
+		assertTrue(e.getMessage().contains("渲染通道"), "异常消息应带渲染通道: " + e.getMessage());
+	}
+
+	@Test
+	void renderChannel_matPixelsUseBgrOrder() throws IOException {
+		byte[] pdf = TestPdfFactory.redImagePdf();
+		byte[][] captured = new byte[1][];
+		List<PdfPageResult> pages = new PdfRuntime().run(pdf,
+			PdfOcrConfig.builder().renderDpi(72).build(), null, (mat, detParams) -> {
+				// A4 @72dpi = 595x842；图像在 PDF 坐标 (100,500)-(300,600) ⇒ 顶左原点 (100,242)-(300,342)
+				byte[] pixel = new byte[mat.channels()];
+				mat.get(292, 200, pixel);
+				captured[0] = pixel;
+				return Collections.emptyList();
+			});
+
+		assertEquals(1, pages.size());
+		assertTrue(pages.get(0).viaOcr());
+		assertNotNull(captured[0]);
+		// OpenCV Mat 为 BGR 顺序：纯红 = B0 G0 R255
+		assertEquals(0, captured[0][0] & 0xFF);
+		assertEquals(0, captured[0][1] & 0xFF);
+		assertEquals(255, captured[0][2] & 0xFF);
+	}
+
+	@Test
+	void encryptedPdf_withoutPasswordFailsWithContext() throws IOException {
+		byte[] encrypted = TestPdfFactory.encryptedPdf(TestPdfFactory.electronicInvoiceStylePdf(), "secret");
+		IOException noPwd = assertThrows(IOException.class, () -> new PdfRuntime().run(encrypted,
+			PdfOcrConfig.defaults(), null, (mat, detParams) -> Collections.emptyList()));
+		assertTrue(noPwd.getMessage().contains("PDF 解析失败"), "异常消息应带解析失败上下文: " + noPwd.getMessage());
+		assertTrue(noPwd.getMessage().contains("可能已加密"), "异常消息应提示可能已加密: " + noPwd.getMessage());
+		assertNotNull(noPwd.getCause());
+
+		IOException wrongPwd = assertThrows(IOException.class, () -> new PdfRuntime().run(encrypted,
+			PdfOcrConfig.builder().password("wrong").build(), null,
+			(mat, detParams) -> Collections.emptyList()));
+		assertTrue(wrongPwd.getMessage().contains("PDF 解析失败"));
+	}
+
+	@Test
+	void encryptedPdf_withPasswordSucceeds() throws IOException {
+		byte[] encrypted = TestPdfFactory.encryptedPdf(TestPdfFactory.electronicInvoiceStylePdf(), "secret");
+		PdfOcrConfig cfg = PdfOcrConfig.builder().renderDpi(DPI).password("secret").build();
+		List<PdfPageResult> pages = new PdfRuntime().run(encrypted, cfg, null,
+			(mat, detParams) -> Collections.emptyList());
+		assertEquals(1, pages.size());
+		assertFalse(pages.get(0).viaOcr(), "解密后文本层应可用");
+		assertFalse(pages.get(0).results().isEmpty());
+	}
+
+	@Test
+	void emptyPdf_throwsReadableException() throws IOException {
+		byte[] empty;
+		try (PDDocument doc = new PDDocument()) {
+			ByteArrayOutputStream out = new ByteArrayOutputStream();
+			doc.save(out);
+			empty = out.toByteArray();
+		}
+		IllegalArgumentException e = assertThrows(IllegalArgumentException.class, () -> new PdfRuntime().run(empty,
+			PdfOcrConfig.defaults(), null, (mat, detParams) -> Collections.emptyList()));
+		assertTrue(e.getMessage().contains("页面"), "异常消息应说明 PDF 无页面: " + e.getMessage());
 	}
 
 	/**

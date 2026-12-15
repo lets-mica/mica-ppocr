@@ -40,9 +40,11 @@ import net.dreamlu.mica.ai.ppocr.config.PPOcrV6Config;
  * }
  * </pre>
  *
- * <p>⚠️ <b>排序说明</b>：Solon 4.x <b>没有</b> {@code org.noear.solon.annotation.Order} 注解
- * （那是 Spring 的），多个 customizer 时的生效顺序由容器注入 {@code List} 的顺序决定，
- * 当前<b>不保证</b>可排序。若需要确定顺序，请自行合并为单个 customizer。
+ * <p>⚠️ <b>排序说明（与 Spring 端差异）</b>：<b>排序语义仅 Spring 端支持</b>
+ * （Spring 端按 {@code @Order} / {@code Ordered} 排序）。Solon 4.x <b>没有</b>
+ * {@code org.noear.solon.annotation.Order} 注解（那是 Spring 的），多个 customizer 时的
+ * 生效顺序由容器注入 {@code List} 的顺序决定，当前<b>不保证</b>可排序 ——
+ * 若需要确定顺序，请自行合并为单个 customizer。
  *
  * <p>⚠️ <b>执行顺序说明</b>：自动配置是「先校验必填项 → 再应用 customizer」，
  * 因此 {@code det-model-path} / {@code rec-model-path} / {@code rec-char-dict-path}

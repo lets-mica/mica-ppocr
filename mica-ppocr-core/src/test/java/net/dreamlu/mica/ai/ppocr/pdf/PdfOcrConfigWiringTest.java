@@ -33,6 +33,7 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Collections;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -73,12 +74,18 @@ class PdfOcrConfigWiringTest {
 		private final int minTextChars;
 		private final double minReadableRatio;
 		private final boolean forceOcr;
+		private final String password;
 
 		private FixedSource(int renderDpi, int minTextChars, double minReadableRatio, boolean forceOcr) {
+			this(renderDpi, minTextChars, minReadableRatio, forceOcr, null);
+		}
+
+		private FixedSource(int renderDpi, int minTextChars, double minReadableRatio, boolean forceOcr, String password) {
 			this.renderDpi = renderDpi;
 			this.minTextChars = minTextChars;
 			this.minReadableRatio = minReadableRatio;
 			this.forceOcr = forceOcr;
+			this.password = password;
 		}
 
 		@Override
@@ -100,6 +107,11 @@ class PdfOcrConfigWiringTest {
 		public boolean isForceOcr() {
 			return forceOcr;
 		}
+
+		@Override
+		public String getPassword() {
+			return password;
+		}
 	}
 
 	@Test
@@ -109,6 +121,12 @@ class PdfOcrConfigWiringTest {
 		assertEquals(50, cfg.getMinTextChars());
 		assertEquals(0.8, cfg.getMinReadableRatio(), 1e-9);
 		assertTrue(cfg.isForceOcr());
+	}
+
+	@Test
+	void from_mapsPassword() {
+		assertNull(PdfOcrConfig.from(new FixedSource(300, 50, 0.8, true)).getPassword());
+		assertEquals("secret", PdfOcrConfig.from(new FixedSource(300, 50, 0.8, true, "secret")).getPassword());
 	}
 
 	@Test
@@ -128,6 +146,58 @@ class PdfOcrConfigWiringTest {
 		assertEquals(20, d.getMinTextChars());
 		assertEquals(0.90, d.getMinReadableRatio(), 1e-9);
 		assertFalse(d.isForceOcr());
+	}
+
+	@Test
+	void from_rejectsRenderDpiOutOfRange() {
+		IllegalArgumentException zero = assertThrows(IllegalArgumentException.class,
+			() -> PdfOcrConfig.from(new FixedSource(0, 20, 0.9, false)));
+		assertTrue(zero.getMessage().contains("render-dpi"));
+		assertThrows(IllegalArgumentException.class,
+			() -> PdfOcrConfig.from(new FixedSource(PdfOcrConfig.MIN_RENDER_DPI - 1, 20, 0.9, false)));
+		assertThrows(IllegalArgumentException.class,
+			() -> PdfOcrConfig.from(new FixedSource(PdfOcrConfig.MAX_RENDER_DPI + 1, 20, 0.9, false)));
+	}
+
+	@Test
+	void from_acceptsRenderDpiBoundaries() {
+		assertEquals(PdfOcrConfig.MIN_RENDER_DPI,
+			PdfOcrConfig.from(new FixedSource(PdfOcrConfig.MIN_RENDER_DPI, 20, 0.9, false)).getRenderDpi());
+		assertEquals(PdfOcrConfig.MAX_RENDER_DPI,
+			PdfOcrConfig.from(new FixedSource(PdfOcrConfig.MAX_RENDER_DPI, 20, 0.9, false)).getRenderDpi());
+	}
+
+	@Test
+	void from_rejectsMinTextCharsBelowOne() {
+		IllegalArgumentException zero = assertThrows(IllegalArgumentException.class,
+			() -> PdfOcrConfig.from(new FixedSource(200, 0, 0.9, false)));
+		assertTrue(zero.getMessage().contains("min-text-chars"));
+		assertThrows(IllegalArgumentException.class,
+			() -> PdfOcrConfig.from(new FixedSource(200, -1, 0.9, false)));
+		assertEquals(1, PdfOcrConfig.from(new FixedSource(200, 1, 0.9, false)).getMinTextChars());
+	}
+
+	@Test
+	void from_rejectsMinReadableRatioOutOfRange() {
+		assertThrows(IllegalArgumentException.class,
+			() -> PdfOcrConfig.from(new FixedSource(200, 20, 0.0, false)));
+		assertThrows(IllegalArgumentException.class,
+			() -> PdfOcrConfig.from(new FixedSource(200, 20, -0.1, false)));
+		assertThrows(IllegalArgumentException.class,
+			() -> PdfOcrConfig.from(new FixedSource(200, 20, 1.01, false)));
+		assertThrows(IllegalArgumentException.class,
+			() -> PdfOcrConfig.from(new FixedSource(200, 20, Double.NaN, false)));
+		assertEquals(1.0, PdfOcrConfig.from(new FixedSource(200, 20, 1.0, false)).getMinReadableRatio(), 1e-9);
+	}
+
+	@Test
+	void runtime_rejectsInvalidConfigBuiltDirectly() {
+		// 绕过 from() 直接用 builder 构造的非法配置，在首次 PDF 解析前也要 fail fast
+		PdfOcrConfig invalid = PdfOcrConfig.builder().renderDpi(0).build();
+		IllegalArgumentException e = assertThrows(IllegalArgumentException.class,
+			() -> new PdfRuntime().run(new byte[]{1}, invalid, null,
+				(mat, detParams) -> Collections.emptyList()));
+		assertTrue(e.getMessage().contains("render-dpi"));
 	}
 
 	@Test

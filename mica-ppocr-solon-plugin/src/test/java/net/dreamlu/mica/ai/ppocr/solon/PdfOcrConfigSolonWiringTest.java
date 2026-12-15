@@ -54,6 +54,7 @@ class PdfOcrConfigSolonWiringTest {
 		app.cfg().put("mica.ai.ppocr.pdf.min-text-chars", "50");
 		app.cfg().put("mica.ai.ppocr.pdf.min-readable-ratio", "0.8");
 		app.cfg().put("mica.ai.ppocr.pdf.force-ocr", "true");
+		app.cfg().put("mica.ai.ppocr.pdf.password", "secret");
 		app.start(null);
 
 		PPOCRProperties properties = app.context().getBean(PPOCRProperties.class);
@@ -61,12 +62,14 @@ class PdfOcrConfigSolonWiringTest {
 		assertEquals(50, properties.getPdf().getMinTextChars());
 		assertEquals(0.8, properties.getPdf().getMinReadableRatio(), 1e-9);
 		assertTrue(properties.getPdf().isForceOcr());
+		assertEquals("secret", properties.getPdf().getPassword());
 
 		PdfOcrConfig cfg = properties.getPdfOcrConfig();
 		assertEquals(300, cfg.getRenderDpi());
 		assertEquals(50, cfg.getMinTextChars());
 		assertEquals(0.8, cfg.getMinReadableRatio(), 1e-9);
 		assertTrue(cfg.isForceOcr());
+		assertEquals("secret", cfg.getPassword());
 
 		app.context().getBean(PPOcrV6Engine.class).close();
 	}

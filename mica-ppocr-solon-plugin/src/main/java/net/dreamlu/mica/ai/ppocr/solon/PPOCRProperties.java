@@ -21,16 +21,21 @@ import lombok.Data;
 import net.dreamlu.mica.ai.ppocr.config.PPOcrV6Config;
 import net.dreamlu.mica.ai.ppocr.pdf.PdfOcrConfig;
 import org.noear.solon.annotation.BindProps;
+import org.noear.solon.annotation.Condition;
 import org.noear.solon.annotation.Configuration;
 
 /**
  * PP-OCR 配置属性。
  *
  * <p>对应 mica.ai.ppocr 配置前缀。
+ *
+ * <p>类级挂了与三个自动配置类相同的 {@code mica.ai.ppocr.enabled} 条件：
+ * 关闭 Starter 时本配置对象也<b>不注册</b>（与 Spring 端及同类 javadoc 的承诺一致）。
  */
 @Data
 @Configuration
 @BindProps(prefix = "mica.ai.ppocr")
+@Condition(onExpression = "${mica.ai.ppocr.enabled:true} == true")
 public class PPOCRProperties implements PPOcrV6Config.Source {
 
 	/**
@@ -198,6 +203,7 @@ public class PPOCRProperties implements PPOcrV6Config.Source {
 	 *         min-text-chars: 20
 	 *         min-readable-ratio: 0.90
 	 *         force-ocr: false
+	 *         password: ""
 	 * </pre>
 	 */
 	private Pdf pdf = new Pdf();
@@ -241,5 +247,10 @@ public class PPOCRProperties implements PPOcrV6Config.Source {
 		 * 强制走 OCR 通道（跳过文本层判定与抽文）。用于已知是扫描件但 PDF 仍被标了文本层的场景。
 		 */
 		private boolean forceOcr = false;
+		/**
+		 * 加密 PDF 的打开密码（默认空，表示未加密或无需密码）。
+		 * 明文密码建议通过环境变量 / 配置中心注入。
+		 */
+		private String password;
 	}
 }

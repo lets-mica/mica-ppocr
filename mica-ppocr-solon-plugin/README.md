@@ -72,6 +72,7 @@ mica:
       #   min-text-chars: 20                                  # 文本层最少字符数
       #   min-readable-ratio: 0.90                            # 文本层可读字符占比下限
       #   force-ocr: false                                    # 强制所有页走渲染 + OCR
+      #   password: ""                                        # 加密 PDF 打开密码（可选）
 ```
 
 ### 2.1 必填校验
@@ -80,7 +81,7 @@ mica:
 **任一缺失都会导致启动失败**，报错信息形如：
 
 ```text
-mica-ppocr 启用失败：[det-model-path] 必须配置（可在 app.yml 中设置 mica.ai.ppocr.enabled=false 关闭该 Starter）
+mica-ppocr 启用失败：[mica.ai.ppocr.det-model-path] 必须配置（可在 app.yml 中设置 mica.ai.ppocr.enabled=false 关闭该 Starter）
 ```
 
 ### 2.2 总开关 `enabled=false` 的行为
