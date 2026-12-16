@@ -3,9 +3,9 @@
 ## 发行版本
 
 ### v1.2.7 - 未发布
-- feat(structured): 新增结婚证结构化解析器及自动注册 —— 解析持证人姓名、双方姓名 / 性别 / 出生日期 / 身份证件号、结婚证字号、登记日期与备注，字段定位框回填 `fieldBoxes`；两端自动注册并提供 `marriageCertificate()` 入口。gitee !7 感谢 @@hu-qingchun 贡献
-- feat(structured): 新增类型化日期 / 时间字段（`xxxValue`）—— 11 类单据的日期时间字段新增 `LocalDate` / `LocalTime` / `LocalDateTime` / `YearMonth` 形态，老的字符串字段保持票面原格式。⚠️ 行为变更：字符串日期字段恒去掉 OCR 随机空格；类型化字段解析不出时为 `null`。回归测试见 `DateRepairTest`。感谢 @@zhanghaiyang 反馈和贡献
-- fix(structured): 发票大写金额反推恢复正确 —— 支持「亿」量级与繁体写法，溢出判失败，不再用错值覆盖「价税合计（小写）」。⚠️ 行为变更：含「亿」的发票反推值与此前不同（此前为错值）。回归测试见 `UpperMoneyConverterTest`。感谢 @@hu-qingchun 贡献
+- feat(structured): 新增结婚证结构化解析器及自动注册 —— 解析持证人姓名、双方姓名 / 性别 / 出生日期 / 身份证件号、结婚证字号、登记日期与备注，字段定位框回填 `fieldBoxes`；两端自动注册并提供 `marriageCertificate()` 入口。gitee !7 感谢 @hu-qingchun 贡献
+- feat(structured): 新增类型化日期 / 时间字段（`xxxValue`）—— 11 类单据的日期时间字段新增 `LocalDate` / `LocalTime` / `LocalDateTime` / `YearMonth` 形态，老的字符串字段保持票面原格式。⚠️ 行为变更：字符串日期字段恒去掉 OCR 随机空格；类型化字段解析不出时为 `null`。回归测试见 `DateRepairTest`。感谢 @zhanghaiyang 反馈和贡献
+- fix(structured): 发票大写金额反推恢复正确 —— 支持「亿」量级与繁体写法，溢出判失败，不再用错值覆盖「价税合计（小写）」。⚠️ 行为变更：含「亿」的发票反推值与此前不同（此前为错值）。回归测试见 `UpperMoneyConverterTest`。感谢 @hu-qingchun 贡献
 - fix(structured): 行驶证新能源号牌不再少一位 —— 号牌正则放宽到 6~8 位。⚠️ 行为变更：新能源号牌字段值由 7 位变为完整 8 位。回归测试见 `VehicleLicenseParserTest`。
 - fix(structured): 取值层容忍倾斜与「标签值合并框」版式 —— y 判定加容差、合并框走前缀剥值，字段不再恒为 null。⚠️ 行为变更：结婚证 / 驾驶证 / 身份证的对应字段由 null 变为有值。回归测试见 `LabelMatcherTest` 等。
 - fix(core): ONNX Runtime 零拷贝读取增加 buffer 偏移校验 —— 偏移或非零 position 一律回退拷贝，避免静默读错数据。回归测试见 `PPOcrV6EngineTensorAccessTest`。
