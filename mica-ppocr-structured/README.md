@@ -237,8 +237,8 @@ OcrStructuredResult result = new OcrStructuredParser(engine, schema).parse(bytes
 - `newParser(PPOcrV6Engine engine)` —— 返回绑定好泛型的解析器实例（自动注入 OCR engine）
 - `printResult(R result)` —— 按证件类型输出字段
 
-模型档位 / 文档方向分类 / 阈值等通用参数定义在 `BaseTest` 的 `TIER` / `USE_DOC_ORIENTATION` /
-`DOC_ORIENTATION_THRESH` 等常量中，子类只需声明图片路径：
+模型档位 / 文档方向分类 / 检测参数等通用设置定义在 `BaseTest` 的 `DEMO_TIERS` / `USE_DOC_ORIENTATION`
+常量与 `detParams()` 钩子中，子类只需声明图片路径：
 
 ```java
 private static final String IMAGE_PATH = "test_images/vehicle/vehicle1.png";  // 待推理图片
