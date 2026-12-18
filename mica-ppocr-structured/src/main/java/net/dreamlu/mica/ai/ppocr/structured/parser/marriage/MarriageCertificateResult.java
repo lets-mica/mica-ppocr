@@ -32,7 +32,7 @@ import java.time.LocalDate;
  * {@code holder.name}、{@code spouse.idNumber} 等带人员前缀的 key。
  *
  * <p><b>类型化日期字段</b>：{@code registrationDateValue} 是 {@link #registrationDate} 的
- * {@link LocalDate} 形态；双方人员的出生日期见 {@link MarriagePerson#getBirthDateValue()}。
+ * {@link LocalDate} 形态；双方人员的出生日期见 {@code MarriagePerson.getBirthDateValue()}。
  */
 @Data
 @EqualsAndHashCode(callSuper = true)
