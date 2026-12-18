@@ -1530,9 +1530,9 @@ public final class PPOcrV6Engine implements Closeable {
 			OrtSession.Result result = docOriSession.run(CollUtil.mapOf(docOriInputName, input))
 		) {
 			OnnxTensor outTensor = (OnnxTensor) result.get(docOriOutputName).get();
-			// 输出 shape: [1, 4]，展平为 length=4 的 logits
-			float[] logits = toFloatArray(outTensor.getFloatBuffer(), 4);
-			return docOriPost.call(logits);
+			// 输出 shape: [1, 4]，展平为 length=4 的概率（doc_ori 模型图末尾自带 Softmax）
+			float[] probs = toFloatArray(outTensor.getFloatBuffer(), 4);
+			return docOriPost.call(probs);
 		} catch (OrtException e) {
 			throw new RuntimeException("doc_ori 推理失败: " + e.getMessage(), e);
 		}

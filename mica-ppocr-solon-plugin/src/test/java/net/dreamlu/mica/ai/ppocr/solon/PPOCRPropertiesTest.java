@@ -40,6 +40,7 @@ class PPOCRPropertiesTest {
 		assertFalse(props.isPreferAccelerator());
 		assertEquals(1, props.getIntraOpNumThreads());
 		assertEquals(1, props.getInterOpNumThreads());
+		assertEquals(0.91f, props.getDocOrientationThresh());
 		assertFalse(props.isEnableCpuMemArena());
 		assertFalse(props.isEnableMemoryPattern());
 	}

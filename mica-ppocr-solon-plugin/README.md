@@ -57,7 +57,7 @@ mica:
       # ===== 可选：文档方向分类（PP-LCNet_x1_0_doc_ori）=====
       # use-doc-orientation-classify: false                   # 是否启用整图 4 方向分类 + 自动旋转
       # doc-orientation-model-path: models/ppocr-v6/doc_ori/doc_ori.onnx  # 启用时必填
-      # doc-orientation-thresh: 0.4                           # 置信度阈值 < 此值视为 0°；实测 0.4 是误判丢弃 / 误判旋转的最佳折中
+      # doc-orientation-thresh: 0.91                          # 「需要旋转」的把握下限：正立概率 > 9% 按 0°；调高更保守
       # ===== 性能 / 运行模式 =====
       # prefer-accelerator: false                             # 是否优先 GPU（默认 false 强制 CPU，保证 bit-exact）
       # intra-op-num-threads: 1                               # ONNX 单算子内并行线程数；推荐 = 物理核数

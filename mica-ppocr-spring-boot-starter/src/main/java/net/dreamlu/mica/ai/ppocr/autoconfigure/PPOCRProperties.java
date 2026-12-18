@@ -124,20 +124,22 @@ public class PPOCRProperties implements PPOcrV6Config.Source {
 	private String docOrientationModelPath;
 
 	/**
-	 * 文档方向分类置信度阈值，低于此值视为 0°（不旋转）。范围 [0, 1]，默认 0.4。
+	 * 文档方向分类阈值：模型判定「需要旋转」的把握下限，范围 [0, 1]，默认 0.91。
 	 *
-	 * <p>采用 {@code 0.4} 作为经验阈值。取值依据（实测 doc_ori 模型的 4 类 softmax 概率）：
+	 * <p>doc_ori 模型输出自带 Softmax（概率），后处理直接取 argmax；阈值比较的是
+	 * 「非正立」三类（90°/180°/270°）的概率之和，低于该值按 0°（不旋转）处理 ——
+	 * 等价于「模型判定为正立的概率 ≤ 9% 才旋转」。
+	 *
+	 * <p>取值依据（实测 doc_ori 模型的 4 类概率，45 张样本图 × 4 个朝向 = 180 个样本）：
 	 * <ul>
-	 *   <li>idcard1（手机横拍、270° 倒置）：score=0.430 → 必须 ≥ 0.4 才能正确旋转</li>
-	 *   <li>taxi1 / taxi3（正向图、doc_ori 误判 180°）：score=0.387/0.396 → 必须 > 0.4 才能丢弃</li>
-	 *   <li>其它 taxi2/4/5、train1~5 全部 score &lt; 0.3，0.4 阈值也不会误触发</li>
+	 *   <li>真实倒置图 idcard1：模型判定为正立的概率 0.044 → 远低于 0.09，正常旋转</li>
+	 *   <li>正向图误判 bankcard5 / taxi3 / taxi1 / invoice5：正立概率 0.101 / 0.152 / 0.175 / 0.225 → 均高于 0.09，不会误旋转</li>
+	 *   <li>0.09 是「零误旋转」前提下旋转召回最高的取值：125 个方向判定正确的倒置样本中 113 个被正确旋转</li>
 	 * </ul>
 	 *
-	 * <p>{@code 0.4} 是当前样本集下"误判丢弃 / 误判旋转"的最佳折中点。
-	 * 调高（如 0.5）会让 idcard1 类真实倒置图失去旋转机会；
-	 * 调低（如 0.3）会让 taxi1/3 这种 doc_ori 弱信号被误触，反而把正向图转成 180°。
+	 * <p>调高（如 0.95）更保守（更少旋转）；调低（如 0.8）更激进（更多旋转，但可能误转正向图）。
 	 */
-	private float docOrientationThresh = 0.4f;
+	private float docOrientationThresh = 0.91f;
 
 	/**
 	 * ONNX 内部线程数

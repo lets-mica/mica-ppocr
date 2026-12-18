@@ -39,6 +39,7 @@ class PPOcrV6ConfigTest {
 		assertFalse(config.isPreferAccelerator());
 		assertEquals(1, config.getIntraOpNumThreads());
 		assertEquals(1, config.getInterOpNumThreads());
+		assertEquals(0.91f, config.getDocOrientationThresh());
 		assertNull(config.getDetModelPath());
 		assertNull(config.getRecModelPath());
 		assertNull(config.getRecCharDictPath());

@@ -27,7 +27,7 @@ PPOcrV6Config config = PPOcrV6Config.builder()
     .recCharDictPath("models/ppocr-v6/tiny/dict.txt")
     .useDocOrientationClassify(true)                                  // 可选：整图方向分类
     .docOrientationModelPath("models/ppocr-v6/doc_ori/doc_ori.onnx")  // 开启后必填
-    .docOrientationThresh(0.4f)                                       // < 此值视为 0°；默认 0.4
+    .docOrientationThresh(0.91f)                                      // 「需要旋转」的把握下限；默认 0.91
     .build();
 
 // 引擎实现 Closeable，推荐 try-with-resources
@@ -161,7 +161,7 @@ Spring Boot / Solon 两端的 yml 配置项与之逐项对应（kebab-case ↔ c
 |------|------|--------|------|
 | `useDocOrientationClassify` | `boolean` | `false` | 是否启用整图 4 方向分类 + 自动旋转。默认关闭，与原版完全 bit-exact |
 | `docOrientationModelPath` | `String` | — | 方向分类模型路径，**`useDocOrientationClassify=true` 时必填** |
-| `docOrientationThresh` | `float` | `0.4f` | 置信度阈值，低于此值视为 0°（不旋转）。范围 `[0, 1]` |
+| `docOrientationThresh` | `float` | `0.91f` | 「需要旋转」的把握下限：模型判定为正立（0°）的概率高于 9% 时按 0°（不旋转）处理。范围 `[0, 1]`，调高更保守 |
 
 ### 6.5 性能 / 运行模式
 
@@ -177,14 +177,13 @@ Spring Boot / Solon 两端的 yml 配置项与之逐项对应（kebab-case ↔ c
 
 ### 6.6 文档方向分类模型说明
 
-- **模型**：`PP-LCNet_x1_0_doc_ori` 的 ONNX 导出，shape = `[1, 3, 224, 224]`，输出 `[1, 4]`（softmax + argmax）。
+- **模型**：`PP-LCNet_x1_0_doc_ori` 的 ONNX 导出，shape = `[1, 3, 224, 224]`，输出 `[1, 4]`（模型图末尾自带 Softmax，输出即概率，后处理直接取 argmax）。
   可从 [ModelScope `farming789/pp-lcnet-doc-ori`](https://www.modelscope.cn/models/farming789/pp-lcnet-doc-ori) 直接下载 `model.onnx`，零 Paddle 依赖。
 - **性能与代价**：CPU 单图多 ~3 ms；内存多 ~30 MB（加载第三个 ONNX session）。
-- **阈值取值依据**（实测 doc_ori 的 4 类 softmax 概率）：
-  - `idcard1`（手机横拍、270° 倒置）：score=0.430 → 必须 ≥ 0.4 才能正确旋转
-  - `taxi1` / `taxi3`（正向图、误判 180°）：score=0.387 / 0.396 → 必须 > 0.4 才能丢弃
-  - 其余样本全部 score < 0.3，0.4 阈值不会误触发
-  - ⇒ `0.4` 是当前样本集下「误判丢弃 / 误判旋转」的最佳折中点。
+- **阈值取值依据**（实测 doc_ori 的 4 类概率，45 张样本图 × 4 个朝向 = 180 个样本）：
+  - `idcard1`（真实倒置图）：模型判定为正立的概率 0.044 → 远低于 9%，正常旋转
+  - 正向图误判 `bankcard5` / `taxi3` / `taxi1` / `invoice5`：正立概率 0.101 / 0.152 / 0.175 / 0.225 → 均高于 9%，不误旋转
+  - ⇒ 默认阈值 `0.91`（= 正立概率上限 9%）是「零误旋转」前提下旋转召回最高的取值：125 个方向判定正确的倒置样本中 113 个被正确旋转
 
 ## 7. 生命周期与并发
 

@@ -318,9 +318,10 @@ class TaxiReceiptParserTest extends ParserTestSupport {
 
 	/**
 	 * taxi1：北京版出租车票（111001981002 / 50262344 / TaXINBU1346 / 2021-04-20）。
-	 * doc_ori 在 docOrientationThresh=0.3 时误判为 180°（score 0.387），
-	 * 把正向图旋转 180° 喂给 rec 模型，导致识别出英文乱码；thresh 提到 0.5 后
-	 * 按 0° 处理，OCR 恢复正常（中文+数字正确）。
+	 * doc_ori 把正向图误判为 180°（概率 0.729），但模型判定为正立的概率仍有 0.175，
+	 * 高于默认阈值对应的 9% 上限 → 按 0° 处理，OCR 恢复正常（中文+数字正确）；
+	 * 若把 docOrientationThresh 调低到正立概率上限以下，正向图会被转成 180°，
+	 * 识别出英文乱码。
 	 *
 	 * <p>车号 "TaXINBU1346" 缺省份字头，不符合车牌正则，plateNumber=null。
 	 * 上车/下车时间是 "15:01-15:24" 合并框，parseTimeRange 切分为 "15:01" / "15:24"。

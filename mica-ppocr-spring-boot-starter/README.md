@@ -55,7 +55,7 @@ mica:
       # ===== 可选：文档方向分类（PP-LCNet_x1_0_doc_ori）=====
       # use-doc-orientation-classify: false                   # 是否启用整图 4 方向分类 + 自动旋转
       # doc-orientation-model-path: models/ppocr-v6/doc_ori/doc_ori.onnx  # 启用时必填
-      # doc-orientation-thresh: 0.4                           # 置信度阈值 < 此值视为 0°；实测 0.4 是误判丢弃 / 误判旋转的最佳折中
+      # doc-orientation-thresh: 0.91                          # 「需要旋转」的把握下限：正立概率 > 9% 按 0°；调高更保守
       # ===== 性能 / 运行模式 =====
       # prefer-accelerator: false                             # 是否优先 GPU（默认 false 强制 CPU，保证 bit-exact）
       # intra-op-num-threads: 1                               # ONNX 单算子内并行线程数；推荐 = 物理核数
@@ -94,7 +94,7 @@ mica:
 | `mica.ai.ppocr.prefer-accelerator` | boolean | `false` | 是否优先 GPU。默认 `false` 强制 CPU，保证跨平台 bit-exact |
 | `mica.ai.ppocr.use-doc-orientation-classify` | boolean | `false` | 是否启用整图 4 方向分类 + 自动旋转（`PP-LCNet_x1_0_doc_ori`） |
 | `mica.ai.ppocr.doc-orientation-model-path` | String | — | 方向分类模型路径，**`use-doc-orientation-classify=true` 时必填** |
-| `mica.ai.ppocr.doc-orientation-thresh` | float | `0.4` | 置信度阈值，低于此值视为 0°（不旋转）。范围 `[0, 1]` |
+| `mica.ai.ppocr.doc-orientation-thresh` | float | `0.91` | 「需要旋转」的把握下限：模型判定为正立（0°）的概率高于 9% 时按 0°（不旋转）处理。范围 `[0, 1]`，调高更保守 |
 | `mica.ai.ppocr.intra-op-num-threads` | int | `1` | ONNX 单算子内并行线程数，**推荐 = 物理核数** |
 | `mica.ai.ppocr.inter-op-num-threads` | int | `1` | ONNX 交互线程数。OCR 流水线严格串行，设大也没用 |
 | `mica.ai.ppocr.exec-mode` | String | `sequential` | ONNX 执行模式：`sequential`（低内存）/ `parallel`（需 `inter-op-num-threads > 1`，吞吐更高、内存更高） |
