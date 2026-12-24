@@ -38,6 +38,7 @@ class PPOCRPropertiesTest {
 		assertArrayEquals(new int[]{3, 48, 320}, props.getRecImageShape());
 		assertEquals(6, props.getRecBatchSize());
 		assertFalse(props.isPreferAccelerator());
+		assertEquals(0, props.getCudaDeviceId());
 		assertEquals(1, props.getIntraOpNumThreads());
 		assertEquals(1, props.getInterOpNumThreads());
 		assertEquals(0.91f, props.getDocOrientationThresh());
@@ -74,6 +75,7 @@ class PPOCRPropertiesTest {
 		props.setDetUnclipRatio(2.0f);
 		props.setRecBatchSize(12);
 		props.setPreferAccelerator(true);
+		props.setCudaDeviceId(2);
 		props.setIntraOpNumThreads(4);
 		props.setInterOpNumThreads(2);
 		props.setEnableCpuMemArena(true);
@@ -86,6 +88,7 @@ class PPOCRPropertiesTest {
 		assertEquals(2.0f, props.getDetUnclipRatio());
 		assertEquals(12, props.getRecBatchSize());
 		assertTrue(props.isPreferAccelerator());
+		assertEquals(2, props.getCudaDeviceId());
 		assertEquals(4, props.getIntraOpNumThreads());
 		assertEquals(2, props.getInterOpNumThreads());
 		assertTrue(props.isEnableCpuMemArena());

@@ -168,6 +168,7 @@ Spring Boot / Solon 两端的 yml 配置项与之逐项对应（kebab-case ↔ c
 | 字段 | 类型 | 默认值 | 说明 |
 |------|------|--------|------|
 | `preferAccelerator` | `boolean` | `false` | 是否优先 GPU。默认 `false` 强制 CPU，保证跨平台 bit-exact；置 `true` 后按 CoreML（macOS）> CUDA > CPU 顺序探测 |
+| `cudaDeviceId` | `int` | `0` | CUDA 设备号（0-based，对应 `SessionOptions.addCUDA(int)`）。仅 `preferAccelerator=true` 且选中 CUDA 时生效；多卡服务器可指定 `1`、`2` 等，负数按 `0` 处理。需 `onnxruntime_gpu` 包及匹配的 CUDA / cuDNN |
 | `intraOpNumThreads` | `int` | `1` | ONNX 单算子内并行线程数，**推荐 = 物理核数** |
 | `interOpNumThreads` | `int` | `1` | ONNX 交互线程数。OCR 流水线严格串行，设大也没用 |
 | `execMode` | `ExecutionMode` | `SEQUENTIAL` | ONNX 执行模式：`sequential`（低内存，PP-OCR 默认足够）/ `parallel`（需 `interOpNumThreads > 1`，吞吐更高、内存更高） |

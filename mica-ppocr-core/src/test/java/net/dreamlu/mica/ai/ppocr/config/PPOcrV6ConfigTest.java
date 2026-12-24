@@ -37,6 +37,7 @@ class PPOcrV6ConfigTest {
 		assertArrayEquals(new int[]{3, 48, 320}, config.getRecImageShape());
 		assertEquals(6, config.getRecBatchSize());
 		assertFalse(config.isPreferAccelerator());
+		assertEquals(0, config.getCudaDeviceId());
 		assertEquals(1, config.getIntraOpNumThreads());
 		assertEquals(1, config.getInterOpNumThreads());
 		assertEquals(0.91f, config.getDocOrientationThresh());
@@ -53,6 +54,7 @@ class PPOcrV6ConfigTest {
 			.recCharDictPath("dict.txt")
 			.detLimitSideLen(96)
 			.preferAccelerator(true)
+			.cudaDeviceId(2)
 			.intraOpNumThreads(4)
 			.build();
 		assertEquals("det.onnx", config.getDetModelPath());
@@ -60,6 +62,7 @@ class PPOcrV6ConfigTest {
 		assertEquals("dict.txt", config.getRecCharDictPath());
 		assertEquals(96, config.getDetLimitSideLen());
 		assertTrue(config.isPreferAccelerator());
+		assertEquals(2, config.getCudaDeviceId());
 		assertEquals(4, config.getIntraOpNumThreads());
 	}
 }

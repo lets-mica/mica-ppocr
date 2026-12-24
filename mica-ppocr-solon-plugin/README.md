@@ -60,6 +60,7 @@ mica:
       # doc-orientation-thresh: 0.91                          # 「需要旋转」的把握下限：正立概率 > 9% 按 0°；调高更保守
       # ===== 性能 / 运行模式 =====
       # prefer-accelerator: false                             # 是否优先 GPU（默认 false 强制 CPU，保证 bit-exact）
+      # cuda-device-id: 0                                     # CUDA 设备号（0-based，默认 0；多卡服务器可指定 1/2/…，需 prefer-accelerator=true）
       # intra-op-num-threads: 1                               # ONNX 单算子内并行线程数；推荐 = 物理核数
       # inter-op-num-threads: 1                               # 默认 1，OCR 流水线严格串行，interOp 设大也没用
       # exec-mode: sequential                                 # ONNX 执行模式：sequential / parallel（默认 sequential）

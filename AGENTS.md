@@ -539,7 +539,8 @@ The pipeline flows: **detect → sort boxes → crop → recognize**.
 
   - `OrtProviders` — picks the ORT execution provider；`PPOcrV6Config.preferAccelerator`
     默认 `false`（即强制 CPU，保证跨平台 bit-exact），置 `true` 时按
-    CoreML (macOS) > CUDA > CPU 顺序探测。
+    CoreML (macOS) > CUDA > CPU 顺序探测；`PPOcrV6Config.cudaDeviceId`（默认 0，
+    yml `mica.ai.ppocr.cuda-device-id`）在选中 CUDA 时传给 `SessionOptions.addCUDA(int)`。
 
 ### PDF 双通道：依赖可选 + 类加载隔离（改引擎时必须保留）
 
@@ -890,7 +891,8 @@ Python↔Java mapping: `numpy`→`utils.NdArrayUtils`, `pyclipper`→`utils.Offs
 
 - No CoreML provider in ONNX Runtime Java API.
 
-- For CUDA: swap `onnxruntime`→`onnxruntime_gpu` in pom.xml and set `preferAccelerator(true)`.
+- For CUDA: swap `onnxruntime`→`onnxruntime_gpu` in pom.xml, set `preferAccelerator(true)`,
+  and optionally `cudaDeviceId(n)` / `mica.ai.ppocr.cuda-device-id: n` for multi-GPU hosts.
 
 ### 检测参数按版面分场景（DB boxScore 的语义陷阱）
 

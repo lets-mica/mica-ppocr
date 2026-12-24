@@ -124,6 +124,18 @@ public final class PPOcrV6Config {
 	private boolean preferAccelerator = false;
 
 	/**
+	 * CUDA 设备号（0-based，默认 0，即 ONNX Runtime 默认设备）。
+	 *
+	 * <p>仅在 {@link #preferAccelerator} = true 且实际选中 {@code CUDAExecutionProvider}
+	 * 时生效，对应 {@code SessionOptions#addCUDA(int)}；多卡 Linux 服务器可指定 1、2 等，
+	 * 负数按 0 处理。CPU / CoreML / 未启用加速时本项被忽略。
+	 *
+	 * <p>需使用 {@code onnxruntime_gpu} 包及匹配的 CUDA / cuDNN，否则注册失败自动回退 CPU。
+	 */
+	@Builder.Default
+	private int cudaDeviceId = 0;
+
+	/**
 	 * 是否启用文档方向分类（PP-OCRv6 use_doc_orientation_classify，对应 PP-LCNet_x1_0_doc_ori）
 	 */
 	@Builder.Default
@@ -340,6 +352,15 @@ public final class PPOcrV6Config {
 		boolean isPreferAccelerator();
 
 		/**
+		 * CUDA 设备号（0-based）。默认方法，保证既有 {@link Source} 实现二进制 / 源码兼容。
+		 *
+		 * @return CUDA 设备号（默认 0）
+		 */
+		default int getCudaDeviceId() {
+			return 0;
+		}
+
+		/**
 		 * 是否启用文档方向分类。
 		 *
 		 * @return true 表示启用 doc_ori
@@ -403,7 +424,8 @@ public final class PPOcrV6Config {
 	 * 由 {@code PPOcrV6Engine} 构造器按 {@code useDocOrientationClassify} 决定是否必填。
 	 *
 	 * <p>⚠️ PDF 通道配置（{@link #pdfOcrConfig}）<b>不在 {@link Source} 白名单内</b> ——
-	 * {@code Source} 是对外公开的接口契约，新增方法会破坏既有第三方实现。
+	 * {@code Source} 是对外公开的接口契约，新增抽象方法会破坏既有第三方实现
+	 * （新增属性一律用 {@code default} 方法提供默认值，如 {@link Source#getCudaDeviceId()}）。
 	 * 因此 PDF 配置需显式装配：{@code PPOcrV6Config.from(source).toBuilder()
 	 * .pdfOcrConfig(pdfConfig).build()}。Spring Boot / Solon 两端自动配置已按此装配。
 	 *
@@ -424,6 +446,7 @@ public final class PPOcrV6Config {
 			.recImageShape(source.getRecImageShape())
 			.recBatchSize(source.getRecBatchSize())
 			.preferAccelerator(source.isPreferAccelerator())
+			.cudaDeviceId(source.getCudaDeviceId())
 			.useDocOrientationClassify(source.isUseDocOrientationClassify())
 			.docOrientationModelPath(source.getDocOrientationModelPath())
 			.docOrientationThresh(source.getDocOrientationThresh())

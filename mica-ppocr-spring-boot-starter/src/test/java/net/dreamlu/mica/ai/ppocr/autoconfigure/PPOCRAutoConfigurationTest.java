@@ -165,6 +165,34 @@ class PPOCRAutoConfigurationTest {
 	}
 
 	/**
+	 * yml 中的 {@code mica.ai.ppocr.cuda-device-id} 应绑定到 {@link PPOCRProperties}
+	 * 并经 {@link PPOcrV6Config#from(PPOcrV6Config.Source)} 传到引擎配置。
+	 */
+	@Test
+	void shouldBindCudaDeviceIdFromYaml() {
+		Path root = findRepositoryRoot();
+		Path modelDir = root.resolve("models/ppocr-v6/tiny");
+		Assumptions.assumeTrue(Files.isDirectory(modelDir), "requires tiny models on disk");
+
+		runner
+			.withPropertyValues(
+				"mica.ai.ppocr.det-model-path=" + modelDir.resolve("det.onnx"),
+				"mica.ai.ppocr.rec-model-path=" + modelDir.resolve("rec.onnx"),
+				"mica.ai.ppocr.rec-char-dict-path=" + modelDir.resolve("dict.txt"),
+				"mica.ai.ppocr.prefer-accelerator=true",
+				"mica.ai.ppocr.cuda-device-id=2"
+			)
+			.run(context -> {
+				assertThat(context).hasNotFailed();
+				assertThat(context.getBean(PPOCRProperties.class).getCudaDeviceId()).isEqualTo(2);
+				PPOcrV6Config config = context.getBean(PPOcrV6Config.class);
+				assertThat(config.isPreferAccelerator()).isTrue();
+				assertThat(config.getCudaDeviceId()).isEqualTo(2);
+				context.getBean(PPOcrV6Engine.class).close();
+			});
+	}
+
+	/**
 	 * 端到端：<b>预热失败不得让容器启动失败</b>。
 	 *
 	 * <p>失败注入：用 {@code doc_ori} 模型冒充 rec 模型 —— ONNX Session 能正常创建，

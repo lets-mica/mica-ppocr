@@ -121,6 +121,14 @@ public class PPOCRProperties implements PPOcrV6Config.Source {
 	private boolean preferAccelerator = false;
 
 	/**
+	 * CUDA 设备号（0-based，默认 0，即 ORT 默认设备；对应 yml {@code cuda-device-id}）。
+	 *
+	 * <p>仅在 {@code prefer-accelerator=true} 且实际选中 CUDA 时生效，多卡服务器可指定
+	 * {@code cuda-device-id: 1} 等；负数按 0 处理。需换用 {@code onnxruntime_gpu} 包并具备匹配的 CUDA / cuDNN。
+	 */
+	private int cudaDeviceId = 0;
+
+	/**
 	 * 是否启用文档方向分类（PP-OCRv6 use_doc_orientation_classify，对应 PP-LCNet_x1_0_doc_ori）
 	 */
 	private boolean useDocOrientationClassify = false;

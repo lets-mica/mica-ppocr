@@ -185,10 +185,13 @@ mica:
 1. **切换 GPU 包**：在 `mica-ppocr-core/pom.xml` 把 `onnxruntime` 替换为 `onnxruntime_gpu`
    （版本对齐 ONNX Runtime 官方发布），并确保主机已安装匹配的 CUDA / cuDNN。
 2. **开启加速**：`PPOcrV6Config.builder().preferAccelerator(true)`，
-   或在 `application.yml` 中设 `mica.ai.ppocr.prefer-accelerator: true`。
+   或在 `application.yml` / `app.yml` 中设 `mica.ai.ppocr.prefer-accelerator: true`。
    Provider 选择由 `OrtProviders` 完成：macOS 优先 `CoreMLExecutionProvider`，
    否则 `CUDAExecutionProvider`，都不可用时回退 CPU。
-3. **线程数**：GPU 模式下 `intra-op-num-threads` 设为 `1`（甚至 `0` 让 ORT 自管），
+3. **指定 GPU 设备**（多卡 Linux 服务器）：`cudaDeviceId(2)` 或 yml `mica.ai.ppocr.cuda-device-id: 2`
+   （0-based，默认 `0`，对应 `SessionOptions.addCUDA(int)`）。仅在启用加速且选中 CUDA 时生效，
+   需 `onnxruntime_gpu` 包及匹配的 CUDA / cuDNN；指定不存在的设备时注册失败并自动回退 CPU。
+4. **线程数**：GPU 模式下 `intra-op-num-threads` 设为 `1`（甚至 `0` 让 ORT 自管），
    把并行让给 GPU 自己的 stream；`inter-op-num-threads` 保持默认 `1`。
 
 ## 7. 模块文档

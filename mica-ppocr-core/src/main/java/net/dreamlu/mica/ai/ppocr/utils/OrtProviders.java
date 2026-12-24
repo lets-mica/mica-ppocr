@@ -31,7 +31,8 @@ import java.util.*;
  *
  * <ul>
  *   <li>preferCpu=true → 强制使用 CPUExecutionProvider（保证跨平台 bit-exact 精度）</li>
- *   <li>preferCpu=false → 按 CoreML (macOS) > CUDA > CPU 自动选择</li>
+ *   <li>preferCpu=false → 按 CoreML (macOS) > CUDA > CPU 自动选择；
+ *       CUDA 的设备号由 {@code PPOcrV6Config.cudaDeviceId} 指定（默认 0）</li>
  * </ul>
  *
  * <p>{@link #apply(SessionOptions, PPOcrV6Config)} 负责把 provider + 全部 SessionOptions
@@ -52,13 +53,13 @@ public class OrtProviders {
 	}
 
 	/**
-	 * provider 名称 → 注册到 SessionOptions 的动作（deviceId 固定传 0）。
+	 * provider 名称 → 注册到 SessionOptions 的动作（CUDA 使用传入的 deviceId）。
 	 *
 	 * <p>抽象方法允许 throws OrtException，调用方在 try/catch 内统一处理。
 	 */
 	@FunctionalInterface
 	private interface EpRegistrar {
-		void register(SessionOptions opts) throws OrtException;
+		void register(SessionOptions opts, int cudaDeviceId) throws OrtException;
 	}
 
 	/**
@@ -68,8 +69,8 @@ public class OrtProviders {
 	private final Map<String, EpRegistrar> REGISTRARS = new HashMap<>();
 
 	static {
-		REGISTRARS.put("CUDAExecutionProvider", opts -> opts.addCUDA(0));
-		REGISTRARS.put("CoreMLExecutionProvider", SessionOptions::addCoreML);
+		REGISTRARS.put("CUDAExecutionProvider", SessionOptions::addCUDA);
+		REGISTRARS.put("CoreMLExecutionProvider", (opts, deviceId) -> opts.addCoreML());
 	}
 
 	/**
@@ -91,9 +92,18 @@ public class OrtProviders {
 		// 2. 加速 provider 注册：缺 CUDA/CuDNN 库时回退 CPU，session 仍可创建
 		EpRegistrar registrar = REGISTRARS.get(providers[0]);
 		if (registrar != null) {
+			int cudaDeviceId = config.getCudaDeviceId();
+			if (cudaDeviceId < 0) {
+				log.warn("cudaDeviceId={} 非法，回退默认设备 0", cudaDeviceId);
+				cudaDeviceId = 0;
+			}
 			try {
-				registrar.register(opts);
-				log.info("ONNX Runtime 已注册: {} (device=0)", providers[0]);
+				registrar.register(opts, cudaDeviceId);
+				if ("CUDAExecutionProvider".equals(providers[0])) {
+					log.info("ONNX Runtime 已注册: {} (device={})", providers[0], cudaDeviceId);
+				} else {
+					log.info("ONNX Runtime 已注册: {}", providers[0]);
+				}
 			} catch (OrtException e) {
 				log.warn("注册 {} 失败，回退 CPU: {}", providers[0], e.getMessage());
 			}

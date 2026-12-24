@@ -17,10 +17,15 @@
 package net.dreamlu.mica.ai.ppocr.solon;
 
 import net.dreamlu.mica.ai.ppocr.config.PPOcrV6Config;
+import net.dreamlu.mica.ai.ppocr.engine.PPOcrV6Engine;
+import net.dreamlu.mica.ai.ppocr.utils.CollUtil;
+import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.Test;
 import org.noear.solon.SimpleSolonApp;
 import org.noear.solon.Utils;
 
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.concurrent.atomic.AtomicReference;
 
 /**
@@ -149,5 +154,54 @@ class PPOCRAutoConfigurationTest {
 
 		assert reference.get() instanceof IllegalArgumentException;
 		assert reference.get().getMessage().contains("classpath resource not found");
+	}
+
+	/**
+	 * yml 中的 {@code mica.ai.ppocr.cuda-device-id} 应绑定到 {@link PPOCRProperties}
+	 * 并经 {@link PPOcrV6Config#from(PPOcrV6Config.Source)} 传到引擎配置。
+	 */
+	@Test
+	void shouldBindCudaDeviceIdFromYaml() throws Throwable {
+		Path modelDir = tinyModelDir();
+		Assumptions.assumeTrue(modelDir != null, "tiny 模型缺失，跳过集成测试");
+
+		SimpleSolonApp app = new SimpleSolonApp(PPOCRAutoConfigurationTest.class);
+		app.cfg().put("mica.ai.ppocr.det-model-path", modelDir.resolve("det.onnx").toString());
+		app.cfg().put("mica.ai.ppocr.rec-model-path", modelDir.resolve("rec.onnx").toString());
+		app.cfg().put("mica.ai.ppocr.rec-char-dict-path", modelDir.resolve("dict.txt").toString());
+		app.cfg().put("mica.ai.ppocr.prefer-accelerator", "true");
+		app.cfg().put("mica.ai.ppocr.cuda-device-id", "2");
+		app.start(null);
+
+		PPOCRProperties properties = app.context().getBean(PPOCRProperties.class);
+		assert properties.getCudaDeviceId() == 2;
+		PPOcrV6Config config = app.context().getBean(PPOcrV6Config.class);
+		assert config.isPreferAccelerator();
+		assert config.getCudaDeviceId() == 2;
+		app.context().getBean(PPOcrV6Engine.class).close();
+	}
+
+	private static Path tinyModelDir() {
+		Path root = findRepositoryRoot();
+		if (root == null) {
+			return null;
+		}
+		Path modelDir = root.resolve("models/ppocr-v6/tiny");
+		boolean ok = Files.isRegularFile(modelDir.resolve("det.onnx"))
+			&& Files.isRegularFile(modelDir.resolve("rec.onnx"))
+			&& Files.isRegularFile(modelDir.resolve("dict.txt"));
+		return ok ? modelDir : null;
+	}
+
+	private static Path findRepositoryRoot() {
+		String multiModuleDir = System.getProperty("maven.multiModuleProjectDirectory");
+		if (multiModuleDir != null && Files.isDirectory(CollUtil.pathOf(multiModuleDir).resolve("models"))) {
+			return CollUtil.pathOf(multiModuleDir);
+		}
+		Path current = CollUtil.pathOf("").toAbsolutePath();
+		while (current != null && !Files.isDirectory(current.resolve("models"))) {
+			current = current.getParent();
+		}
+		return current;
 	}
 }

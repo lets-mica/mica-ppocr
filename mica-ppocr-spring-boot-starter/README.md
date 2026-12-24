@@ -58,6 +58,7 @@ mica:
       # doc-orientation-thresh: 0.91                          # 「需要旋转」的把握下限：正立概率 > 9% 按 0°；调高更保守
       # ===== 性能 / 运行模式 =====
       # prefer-accelerator: false                             # 是否优先 GPU（默认 false 强制 CPU，保证 bit-exact）
+      # cuda-device-id: 0                                     # CUDA 设备号（0-based，默认 0；多卡服务器可指定 1/2/…，需 prefer-accelerator=true）
       # intra-op-num-threads: 1                               # ONNX 单算子内并行线程数；推荐 = 物理核数
       # inter-op-num-threads: 1                               # 默认 1，OCR 流水线严格串行，interOp 设大也没用
       # exec-mode: sequential                                 # ONNX 执行模式：sequential / parallel（默认 sequential）
@@ -92,6 +93,7 @@ mica:
 | `mica.ai.ppocr.rec-image-shape` | int[] | `[3, 48, 320]` | 识别输入 shape `[C, H, W]`。⚠️ 引擎**只取 `H` 段**，识别宽度的分桶上下限（320 ~ 3200）写死在引擎构造处，改 `W` 不影响运行行为 |
 | `mica.ai.ppocr.rec-batch-size` | int | `6` | 识别批处理大小 |
 | `mica.ai.ppocr.prefer-accelerator` | boolean | `false` | 是否优先 GPU。默认 `false` 强制 CPU，保证跨平台 bit-exact |
+| `mica.ai.ppocr.cuda-device-id` | int | `0` | CUDA 设备号（0-based，对应 `SessionOptions.addCUDA(int)`）。仅 `prefer-accelerator=true` 且选中 CUDA 时生效；多卡服务器可指定 `1`、`2` 等，负数按 `0` 处理。需换用 `onnxruntime_gpu` 包与匹配的 CUDA / cuDNN |
 | `mica.ai.ppocr.use-doc-orientation-classify` | boolean | `false` | 是否启用整图 4 方向分类 + 自动旋转（`PP-LCNet_x1_0_doc_ori`） |
 | `mica.ai.ppocr.doc-orientation-model-path` | String | — | 方向分类模型路径，**`use-doc-orientation-classify=true` 时必填** |
 | `mica.ai.ppocr.doc-orientation-thresh` | float | `0.91` | 「需要旋转」的把握下限：模型判定为正立（0°）的概率高于 9% 时按 0°（不旋转）处理。范围 `[0, 1]`，调高更保守 |
