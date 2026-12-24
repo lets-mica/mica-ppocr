@@ -36,6 +36,7 @@ nbdist/
 .codegraph
 .claude
 .opencode
+.atomcode
 -p
 
 ### test run artifacts ###
