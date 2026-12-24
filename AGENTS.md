@@ -1213,3 +1213,20 @@ Java 侧堆分配，峰值存活堆用 1ms 采样线程取中位数）：
 
 **长度参照**：已发布段落平均 ~414 字符 / 最长 728（v1.2.4）。单条超过 ~750 就该回头删从句，
 而不是加子条。
+
+---
+
+## Repo skill：gitee-issue-release-reply（发版后回复并关闭 Gitee issue）
+
+版本（正式版 / SNAPSHOT 快照版）发布后，需要批量回复并关闭对应的 Gitee issue 时，
+按 `skills/gitee-issue-release-reply/SKILL.md` 的工作流执行：
+
+1. 从 CHANGELOG 提取 issue 号 → 逐个核对正文与评论，确认**真的被本版本修复**（等样本 / 置顶公告类不关闭）；
+2. 回复前 curl Maven metadata 核实快照 / 正式版已发布，且快照时间戳晚于修复提交；
+3. 按 `skills/gitee-issue-release-reply/references/comment-template.md` 撰写评论
+   （issue 专属修复说明 + ⚠️ 行为变更 + 新配置的 Java / yml 示例 + 统一的版本使用说明段），
+   字段名 / 默认值 / 访问器名写前必须 grep 源码核对；
+4. 临时文件传 UTF-8 body 发评论（`gitee issue comment <n> -R dreamlu/mica-ppocr -b "$(cat file)"`），
+   回读验证中文编码后再 `gitee issue close`，并复核剩余 open 列表。
+
+评论是公开外发操作：用户明确要求回复时可直接执行，否则先给拟发布文本征求确认。
