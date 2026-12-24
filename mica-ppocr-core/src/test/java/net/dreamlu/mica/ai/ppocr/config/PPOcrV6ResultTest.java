@@ -39,6 +39,16 @@ class PPOcrV6ResultTest {
 	}
 
 	@Test
+	void pageIndex_defaultsToZeroForSingleImage() {
+		int[][] box = {{0, 0}, {100, 0}, {100, 50}, {0, 50}};
+		assertEquals(0, new PPOcrV6Result("Hello", 0.95f, box).pageIndex());
+		assertEquals(0, new PPOcrV6Result("Hello", 0.95f, box, 90).pageIndex());
+		PPOcrV6Result pdfResult = new PPOcrV6Result("Hello", 0.95f, box, 0, 2);
+		assertEquals(0, pdfResult.rotatedDegrees());
+		assertEquals(2, pdfResult.pageIndex());
+	}
+
+	@Test
 	void boxAsNestedList() {
 		int[][] box = {{10, 20}, {30, 20}, {30, 40}, {10, 40}};
 		PPOcrV6Result result = new PPOcrV6Result("Test", 0.8f, box);

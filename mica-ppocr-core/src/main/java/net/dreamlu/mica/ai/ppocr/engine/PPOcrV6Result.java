@@ -1,4 +1,18 @@
+/*
  * Copyright (c) 2019-2026, dreamlu.net All rights reserved.
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *    http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
 
 package net.dreamlu.mica.ai.ppocr.engine;
 
@@ -44,9 +58,10 @@ public class PPOcrV6Result {
 	private final int rotatedDegrees;
 
 	/**
-	 * 页码保留pdf识别结果中的页码信息
+	 * PDF 识别结果所属的页索引（从 0 开始）；单图识别时为 0。
 	 */
 	private final int pageIndex;
+
 	/**
 	 * 不旋转的便捷构造器（rotatedDegrees 默认 0）。
 	 *
@@ -59,15 +74,17 @@ public class PPOcrV6Result {
 	public PPOcrV6Result(String text, float score, int[][] box) {
 		this(text, score, box, 0);
 	}
+
 	/**
-	 * 默认pageIndex=0 兼容单图片识别
-	 * @param text 识别文本
-	 * @param score 置信度，范围 [0, 1]
-	 * @param box 文本框四顶点，顺序：左上、右上、右下、左下
-	 * @param rotatedDegrees
+	 * 带旋转角度的便捷构造器（pageIndex 默认 0，兼容单图片识别）。
+	 *
+	 * @param text           识别文本
+	 * @param score          置信度，范围 [0, 1]
+	 * @param box            文本框四顶点，顺序：左上、右上、右下、左下
+	 * @param rotatedDegrees doc_ori 应用的角度（0/90/180/270）
 	 */
-	public PPOcrV6Result(String text, float score, int[][] box,int rotatedDegrees) {
-		this(text, score, box, rotatedDegrees,0);
+	public PPOcrV6Result(String text, float score, int[][] box, int rotatedDegrees) {
+		this(text, score, box, rotatedDegrees, 0);
 	}
 
 	/**

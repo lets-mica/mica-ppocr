@@ -1714,14 +1714,16 @@ public final class PPOcrV6Engine implements Closeable {
 	}
 
 	/**
-	 * 将 PDF 多页结果平铺为单层 {@link PPOcrV6Result} 列表（按页顺序拼接）。
+	 * 将 PDF 多页结果平铺为单层 {@link PPOcrV6Result} 列表（按页顺序拼接），
+	 * 并为每条结果保留所属页索引 {@code pageIndex()}。
 	 *
 	 * @param pages 按页结果列表（不可为 null）
 	 * @return 平铺后的结果列表
 	 */
 	private static List<PPOcrV6Result> flattenPdfPages(List<PdfPageResult> pages) {
 		return pages.stream()
-			.flatMap(page -> page.results().stream().map(r->new PPOcrV6Result(r.text(),r.score(),r.box(),r.rotatedDegrees(),page.pageIndex())))//保留页码可以继续往下层改
+			.flatMap(page -> page.results().stream()
+				.map(r -> new PPOcrV6Result(r.text(), r.score(), r.box(), r.rotatedDegrees(), page.pageIndex())))
 			.collect(Collectors.toList());
 	}
 

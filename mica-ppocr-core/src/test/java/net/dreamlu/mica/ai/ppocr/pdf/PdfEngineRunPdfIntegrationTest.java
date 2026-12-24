@@ -25,7 +25,9 @@ import org.junit.jupiter.api.Test;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 import static net.dreamlu.mica.ai.ppocr.pdf.TestPdfFactory.electronicInvoiceStylePdf;
 import static net.dreamlu.mica.ai.ppocr.pdf.TestPdfFactory.imageOnlyPdf;
@@ -112,6 +114,15 @@ class PdfEngineRunPdfIntegrationTest {
 			List<PPOcrV6Result> flat = engine.run(multiPageTextPdf(3));
 
 			assertFalse(flat.isEmpty(), "PDF 多页 run(byte[]) 应平铺至少一页结果");
+			Set<Integer> pageIndexes = new HashSet<>();
+			int previous = -1;
+			for (PPOcrV6Result result : flat) {
+				pageIndexes.add(result.pageIndex());
+				assertTrue(result.pageIndex() >= previous, "平铺结果应按页顺序排列");
+				previous = result.pageIndex();
+			}
+			assertEquals(3, pageIndexes.size(), "三页结果都应保留各自的 0-based 页索引");
+			assertTrue(pageIndexes.contains(0) && pageIndexes.contains(1) && pageIndexes.contains(2));
 		}
 	}
 
