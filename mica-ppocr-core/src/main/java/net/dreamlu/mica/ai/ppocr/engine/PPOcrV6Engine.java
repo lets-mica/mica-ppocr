@@ -1721,7 +1721,7 @@ public final class PPOcrV6Engine implements Closeable {
 	 */
 	private static List<PPOcrV6Result> flattenPdfPages(List<PdfPageResult> pages) {
 		return pages.stream()
-			.flatMap(page -> page.results().stream())
+			.flatMap(page -> page.results().stream().map(r->new PPOcrV6Result(r.text(),r.score(),r.box(),r.rotatedDegrees(),page.pageIndex())))//保留页码可以继续往下层改
 			.collect(Collectors.toList());
 	}
 
