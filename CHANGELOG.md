@@ -2,7 +2,8 @@
 
 ## 发行版本
 
-### v1.2.8 - 未发布
+### v1.2.8 - 2026-12-25
+- feat(core): 开放 CUDA 设备号配置 —— 多卡 Linux 服务器使用 `onnxruntime_gpu` 时可指定运行 OCR 的 GPU：`PPOcrV6Config.cudaDeviceId`（默认 0，对应 `SessionOptions.addCUDA(int)`），Spring / Solon 两端 yml 通过 `mica.ai.ppocr.cuda-device-id` 配置；仅 `preferAccelerator=true` 且选中 CUDA 时生效，负数按 0 处理，指定不存在的设备注册失败自动回退 CPU（gitee #IL581N）
 - fix(core): 文档方向分类不再二次 softmax —— doc_ori 模型输出已自带 Softmax，后处理却又做了一次归一化，把 top-1 分数压到 e/(3+e) ≈ 0.475 以内，导致置信度阈值形同虚设、方向恒被判成 0°（gitee #IL48CU）。现在直接对模型概率取 argmax，并按「模型判定为正立的概率」决定是否旋转。⚠️ 行为变更：`docOrientationThresh` 语义由「置信度阈值」改为「需要旋转的把握下限」，默认值 0.4 → 0.91（等价于正立概率上限 9%），按旧语义配过该值的项目需重新评估取值。回归测试见 `DocOrientationPostprocessorTest`。感谢 @nierjia 反馈
 - fix(build): 结婚证结果类的 javadoc 引用失效 —— `MarriagePerson#getBirthDateValue()` 指向 Lombok 生成的访问器，javadoc 解析不到，发布时该模块的 javadoc 生成报错、jar 残缺；改用 `{@code}` 写法。
 - docs(structured): README 里 `BaseTest` 常量引用改为实际存在的 `DEMO_TIERS` / `USE_DOC_ORIENTATION` —— 原先写的 `TIER` / `DOC_ORIENTATION_THRESH` 在代码中并不存在。
